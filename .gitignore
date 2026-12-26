@@ -1,0 +1,5 @@
+# Not ours to publish, or built from what is here. README.md says where these come from.
+/vendor/
+/devdata/
+/out/
+__pycache__/

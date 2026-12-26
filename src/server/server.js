@@ -1,0 +1,165 @@
+'use strict';
+// One background process per Windows session, shared by every program that speaks.
+//   node server.js <pipe> <engineDir> <voicesDir> [idleSeconds]
+// Frames in both directions: u32 length, u8 operation, payload (little endian).
+// Client:  1 WARM voice | 2 SPEAK u32 seq, f32 rate, f32 pitch, u8 n, voice, text | 3 CANCEL | 4 CONSUMED u32 seq, u32 bytes
+// Server:  1 AUDIO u32 seq, pcm | 2 WORD u32 seq, sample, start, length | 3 DONE u32 seq | 4 ERROR u32 seq, message
+const net = require('net');
+const path = require('path');
+const { Worker } = require('worker_threads');
+const { split } = require('./text.js');
+
+const [pipe, engine, voices, idle = '600'] = process.argv.slice(2);
+const IDLE_MS = Number(idle) * 1000;
+const MAX_FRAME = 4 * 1024 * 1024;
+const AHEAD_BYTES = 6 * 48000;      // stop preparing once a client has 6 s in hand
+const MAX_ENGINES = 2;              // two languages stay ready at the same time
+
+let nextJob = 1;
+const engines = new Map();          // language package -> Host
+const clients = new Set();
+
+class Host {
+  constructor(key) {
+    this.key = key; this.queue = []; this.job = null; this.used = Date.now();
+    this.worker = new Worker(path.join(__dirname, 'worker.js'), { workerData: { engine, voices } });
+    this.worker.on('message', m => this.message(m));
+    this.worker.on('error', e => this.fail(e));
+    this.worker.on('exit', () => this.fail(new Error('engine stopped')));
+  }
+  fail(e) {
+    if (this.dead) return;
+    this.dead = true;
+    if (engines.get(this.key) === this) engines.delete(this.key);
+    const jobs = this.job ? [this.job, ...this.queue] : this.queue;
+    this.job = null; this.queue = [];
+    this.worker.terminate();
+    for (const j of jobs) j.end(String(e.message || e));
+  }
+  add(job) { this.queue.push(job); this.next(); }
+  next() {
+    if (this.job || this.dead) return;
+    // Cancelled work never reaches the engine.
+    while (this.queue.length) {
+      const job = this.queue.shift();
+      if (Atomics.load(job.flagView, 0)) { job.end(); continue; }
+      this.job = job; this.used = Date.now();
+      this.worker.postMessage(job.request);
+      return;
+    }
+  }
+  message(m) {
+    const job = this.job;
+    if (!job || m.id !== job.request.id) return;
+    if (m.pcm || m.marks) { job.data(m); return; }
+    this.job = null; this.used = Date.now();
+    job.end(m.error, m.samples);
+    this.next();
+  }
+}
+const family = voice => voice.slice(0, voice.indexOf(':')).replace(/-seanet$/, '');
+function host(voice) {
+  const key = family(voice);
+  let h = engines.get(key);
+  if (h) return h;
+  if (engines.size >= MAX_ENGINES) {
+    const free = [...engines.values()].filter(x => !x.job && !x.queue.length).sort((a, b) => a.used - b.used)[0];
+    // Everything is busy: use an existing engine, it can switch languages itself.
+    if (!free) return [...engines.values()].sort((a, b) => a.queue.length - b.queue.length)[0];
+    free.fail(new Error('replaced'));
+  }
+  h = new Host(key);
+  engines.set(key, h);
+  return h;
+}
+function submit(voice, extra, data, end) {
+  const flag = new SharedArrayBuffer(4);
+  const job = { request: { id: nextJob++, voice, flag, ...extra }, flagView: new Int32Array(flag), data, end };
+  host(voice).add(job);
+  return job;
+}
+
+class Client {
+  constructor(socket) {
+    this.socket = socket; this.current = null; this.chunks = []; this.size = 0;
+    socket.on('data', d => { try { this.receive(d); } catch { socket.destroy(); } });
+    socket.on('error', () => {});
+    socket.on('close', () => { this.cancel(); clients.delete(this); touch(); });
+    clients.add(this); touch();
+  }
+  receive(d) {
+    this.chunks.push(d); this.size += d.length;
+    while (this.size >= 4) {
+      if (this.chunks[0].length < 4) this.chunks = [Buffer.concat(this.chunks)];
+      const n = this.chunks[0].readUInt32LE(0);
+      if (n < 1 || n > MAX_FRAME) throw new Error('bad frame');
+      if (this.size < n + 4) return;
+      const all = this.chunks.length > 1 ? Buffer.concat(this.chunks) : this.chunks[0];
+      this.chunks = all.length > n + 4 ? [all.subarray(n + 4)] : [];
+      this.size = all.length - n - 4;
+      this.frame(all[4], all.subarray(5, n + 4));
+    }
+  }
+  frame(op, b) {
+    if (op === 1) submit(b.toString('utf8'), { warm: true }, () => {}, () => {});
+    else if (op === 2) {
+      const n = b[12];
+      this.speak(b.readUInt32LE(0), b.readFloatLE(4), b.readFloatLE(8), b.toString('utf8', 13, 13 + n), b.toString('utf8', 13 + n));
+    } else if (op === 3) this.cancel();
+    else if (op === 4) {
+      const u = this.current;
+      if (u && u.seq === b.readUInt32LE(0)) { u.ahead -= b.readUInt32LE(4); this.advance(u); }
+    } else throw new Error('bad operation');
+  }
+  send(op, seq, body) {
+    const h = Buffer.alloc(9);
+    h.writeUInt32LE(5 + (body ? body.length : 0), 0); h[4] = op; h.writeUInt32LE(seq, 5);
+    this.socket.write(body ? Buffer.concat([h, body]) : h);
+  }
+  cancel() {
+    if (!this.current) return;
+    if (this.current.job) Atomics.store(this.current.job.flagView, 0, 1);
+    this.current = null;
+  }
+  speak(seq, rate, pitch, voice, text) {
+    this.cancel();
+    if (!(rate > 0) || !(pitch > 0)) throw new Error('bad request');
+    this.current = { seq, rate, pitch, voice, pieces: split(text), next: 0, samples: 0, ahead: 0, job: null };
+    this.advance(this.current);
+  }
+  advance(u) {
+    if (u !== this.current || u.job || (u.next && u.ahead > AHEAD_BYTES)) return;
+    if (u.next >= u.pieces.length) { this.current = null; this.send(3, u.seq); return; }
+    const piece = u.pieces[u.next++], base = u.samples;
+    const live = () => u === this.current;
+    u.job = submit(u.voice, { text: piece.text, rate: u.rate, pitch: u.pitch }, m => {
+      if (!live()) return;
+      for (const [sample, start, length] of m.marks) {
+        const w = Buffer.alloc(12);
+        w.writeUInt32LE(base + sample, 0); w.writeUInt32LE(piece.start + start, 4); w.writeUInt32LE(length, 8);
+        this.send(2, u.seq, w);
+      }
+      if (m.pcm) { u.ahead += m.pcm.length; this.send(1, u.seq, m.pcm); }
+    }, (error, samples) => {
+      if (!live()) return;
+      u.job = null;
+      if (error) { this.current = null; this.send(4, u.seq, Buffer.from(error, 'utf8')); return; }
+      u.samples += samples || 0;
+      this.advance(u);
+    });
+  }
+}
+
+let quitAt = Date.now() + IDLE_MS;
+function touch() { quitAt = Date.now() + IDLE_MS; }
+setInterval(() => {
+  const now = Date.now();
+  if (!clients.size && now > quitAt) process.exit(0);
+  // Give back the memory of a second language nobody has used for a while.
+  if (engines.size > 1) for (const h of engines.values())
+    if (!h.job && !h.queue.length && now - h.used > IDLE_MS && engines.size > 1) h.fail(new Error('idle'));
+}, Math.min(5000, IDLE_MS / 2)).unref();
+
+const server = net.createServer(s => new Client(s));
+server.on('error', () => process.exit(3));     // another copy already serves this session
+server.listen('\\\\.\\pipe\\' + pipe);
