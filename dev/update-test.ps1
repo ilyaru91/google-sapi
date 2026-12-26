@@ -1,7 +1,7 @@
 ﻿# Checks the updater against the real releases page: finds the latest release, downloads and verifies it. Installs nothing.
-param([Parameter(Mandatory)] [string]$Temp, [string]$Pretend = '0.9.0.0')
+param([Parameter(Mandatory)] [string]$Temp, [string]$Pretend = '0.9.0.0', [string]$App = "$PSScriptRoot\..\out\app\GoogleSapi.exe")
 $ErrorActionPreference = 'Stop'
-$asm = [Reflection.Assembly]::LoadFile((Resolve-Path "$PSScriptRoot\..\out\app\GoogleSapi.exe").Path)
+$asm = [Reflection.Assembly]::LoadFile((Resolve-Path $App).Path)
 $any = [Reflection.BindingFlags]'Static,Instance,Public,NonPublic'
 $u = $asm.GetType('GoogleSapi.Manager.Updater')
 "this program: $($u.GetProperty('Mine', $any).GetValue($null, $null))"

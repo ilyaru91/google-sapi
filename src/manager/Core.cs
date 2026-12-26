@@ -391,6 +391,20 @@ namespace GoogleSapi.Manager
             if (!RunsInstalled) throw new InvalidOperationException(L.T("Сначала установите программу."));
         }
 
+        /// <summary>Version 1.3 updates from an archive and starts the manager in it, already with administrator rights. Hands over to the installer beside it.</summary>
+        public static int RunSetup()
+        {
+            string arguments = "/SILENT /SUPPRESSMSGBOXES /NORESTART /LANG=" + L.Current;
+#if TEST
+            arguments += " \"/DIR=" + Environment.GetEnvironmentVariable("GOOGLESAPI_TEST") + "\"";
+#endif
+            using (var p = Process.Start(new ProcessStartInfo(Path.Combine(Here, "GoogleSapi-Setup.exe"), arguments) { UseShellExecute = false }))
+            {
+                p.WaitForExit();
+                return p.ExitCode;
+            }
+        }
+
         /// <summary>The installer has copied the files. Tells Windows about the voice.</summary>
         public static void Register()
         {

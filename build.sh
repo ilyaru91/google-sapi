@@ -2,7 +2,7 @@
 # Builds out/app and the installer in out/release. Needs the C# compiler that ships with Windows and Inno Setup 6.
 # "build.sh test" also builds out/test: the same installer, but for the current user, used by dev/setup-test.ps1.
 set -e; cd "$(dirname "$0")"
-VERSION=1.4
+VERSION=1.5
 CSC=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
 mkdir -p out/app/server out/app/licenses out/app/voices out/release
 cp vendor/node/node.exe out/app/; cp -r devdata/engine out/app/
@@ -27,4 +27,10 @@ if [ "$1" = test ]; then
   for v in $VERSION 9.9; do "$ISCC" -Q -DTest "-DVersion=$v" 'src\setup\setup.iss'; done
 fi
 wait $jobs
+# The updater of version 1.3 looks for an archive: the manager, which starts the installer beside it.
+bridge() { rm -rf out/obj/bridge; mkdir -p out/obj/bridge/GoogleSapi; cp "$1" out/obj/bridge/GoogleSapi/GoogleSapi.exe; cp "$2" out/obj/bridge/GoogleSapi/GoogleSapi-Setup.exe
+  rm -f "$3"; powershell.exe -NoProfile -c "Add-Type -A System.IO.Compression.FileSystem; [IO.Compression.ZipFile]::CreateFromDirectory('$PWD_W\\out\\obj\\bridge', '$PWD_W\\$(echo "$3" | tr / '\\')', 'NoCompression', \$false)"; }
+PWD_W=$(cygpath -w "$PWD")
+bridge out/app/GoogleSapi.exe out/release/GoogleSapi-Setup-$VERSION.exe out/release/GoogleSapi-$VERSION.zip
+if [ "$1" = test ]; then bridge out/test/app/GoogleSapi.exe out/test/GoogleSapi-Setup-9.9.exe out/test/bridge.zip; fi
 echo "built: $(du -sm out/app | cut -f1) MB"; ls -la out/release

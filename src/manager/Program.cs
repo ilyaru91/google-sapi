@@ -28,6 +28,7 @@ namespace GoogleSapi.Manager
                 if (args.Length == 0) { RunWindow(null); return 0; }
                 switch (args[0])
                 {
+                    case "--install": return Core.RunSetup();
                     case "--free": Core.Free(args[1]); return 0;
                     case "--register": Core.Register(); return 0;
                     case "--unregister": Core.Unregister(); return 0;

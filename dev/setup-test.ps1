@@ -1,6 +1,6 @@
 ﻿# Installs, updates while a program is speaking, and uninstalls, with the real installer built by "build.sh test".
 # Works in a temporary folder and in the registry of the current user.
-param([Parameter(Mandatory)][string]$Temp, [string]$Version = '1.4')
+param([Parameter(Mandatory)][string]$Temp, [string]$Version = '1.5')
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path $PSScriptRoot; $inst = "$Temp\Program Files\app"; if (Test-Path $inst) { throw 'temporary folder is not empty' }
 $sk = 'Software\Microsoft\Speech\Voices\Tokens\GoogleSapi'; $cls = 'HKCU:\Software\Classes\CLSID\{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}'
@@ -39,7 +39,9 @@ try {
     Ask $old 'the same program after the update'
     $new = Speaker 'new'; $all += $new; Ask $new 'a program started after the update'
     foreach ($s in $all) { New-Item "$($s.Dir)\stop" -ItemType File | Out-Null; [void]$s.P.WaitForExit(5000) }
-    Setup '9.9' 'en'; State 'installed again, nothing holds the engine'
+    Expand-Archive "$root\out\test\bridge.zip" "$Temp\update"; $env:GOOGLESAPI_TEST = $inst
+    $p = Start-Process "$Temp\update\GoogleSapi\GoogleSapi.exe" '--install' -PassThru; $null = $p.Handle; if (-not $p.WaitForExit(60000)) { throw 'the update of 1.3 hangs' }; "the way version 1.3 updates: exit code $($p.ExitCode)"
+    State 'installed again that way, nothing holds the engine'
     $new = Speaker 'third'; $all += $new; Ask $new 'a program speaks'
     $t = [Diagnostics.Stopwatch]::StartNew(); Start-Process "$inst\unins000.exe" '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -Wait
     while ((Test-Path "$inst\unins000.exe") -and $t.Elapsed.TotalSeconds -lt 20) { Start-Sleep -Milliseconds 100 }; State 'uninstalled while a program holds the engine'

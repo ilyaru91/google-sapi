@@ -6,6 +6,10 @@ Programs see one voice, "Google TTS". Its language and voice are chosen in the m
 
 Instructions: [English](docs/README.en.txt), [русский](docs/README.ru.txt), [עברית](docs/README.he.txt). The installer is on the [releases page](https://github.com/ilyaru91/google-sapi/releases/latest). It is not signed, so Windows may warn about an unknown publisher.
 
+## Help
+
+Questions, problems and wishes: open an [issue](https://github.com/ilyaru91/google-sapi/issues), in English, Russian or Hebrew.
+
 ## Layout
 
 | Folder | Contents |
@@ -26,7 +30,7 @@ Needs Git Bash, Inno Setup 6 and the C# compiler that is part of Windows. Files 
 
 Then run `./build.sh`. The program appears in `out/app`, the installer in `out/release`. `./build.sh test` also builds what `dev/setup-test.ps1` needs.
 
-A release needs the tag `v` + the `VERSION` in `build.sh` and the file `GoogleSapi-Setup-<version>.exe`: the updater looks for exactly these.
+A release needs the tag `v` + the `VERSION` in `build.sh` and the file `GoogleSapi-Setup-<version>.exe`: the updater looks for exactly these. `GoogleSapi-<version>.zip` is only for the updater of version 1.3.
 
 ## Rights
 
