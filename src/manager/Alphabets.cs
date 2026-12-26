@@ -43,7 +43,7 @@ namespace GoogleSapi.Manager
             foreach (string l in languages.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)) ByLanguage[l] = code;
         }
 
-        public static string Name(string code) { return Names[code]; }
+        public static string Name(string code) { return L.T(Names[code]); }
         /// <summary>Empty: this language cannot take part in switching.</summary>
         public static string Of(Voice v)
         {

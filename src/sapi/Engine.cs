@@ -8,7 +8,6 @@ using System.Threading;
 
 [assembly: ComVisible(false)]
 [assembly: AssemblyTitle("Google voices for SAPI 5")]
-[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace GoogleSapi
 {

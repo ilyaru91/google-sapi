@@ -6,16 +6,18 @@ $asm = [Reflection.Assembly]::LoadFrom("$app\GoogleSapi.exe"); Add-Type -Assembl
 $any = [Reflection.BindingFlags]'NonPublic,Public,Static,Instance'; $core = $asm.GetType('GoogleSapi.Manager.Core')
 function Put($n, $v) { $core.GetField($n, $any).SetValue($null, $v) }
 function Call($n, [object[]]$a) { try { $core.GetMethod($n, $any).Invoke($null, $a) } catch { throw $_.Exception.GetBaseException() } }
-Put Installed $inst; Put Here $app; Put Staging "$Temp\staging"; $lnk = Join-Path $Temp (Split-Path $core.GetField('Shortcut', $any).GetValue($null) -Leaf); "shortcut name: $(Split-Path $lnk -Leaf)"; Put Shortcut $lnk; Put Hive ([Microsoft.Win32.RegistryHive]::CurrentUser)
+Put Installed $inst; Put Here $app; Put Staging "$Temp\staging"; $lnk = Join-Path $Temp (Split-Path $core.GetField('Shortcut', $any).GetValue($null) -Leaf); "shortcut name: $(Split-Path $lnk -Leaf)"; Put Shortcut $lnk; Put OldShortcut "$Temp\old.lnk"; New-Item "$Temp\old.lnk" -ItemType File | Out-Null; Put Hive ([Microsoft.Win32.RegistryHive]::CurrentUser)
 $tok = 'HKCU:\Software\Microsoft\Speech\Voices\Tokens'; $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GoogleSapi'
 $cls = 'HKCU:\Software\Classes\CLSID\{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}'
 $hk = [Microsoft.Win32.Registry]::CurrentUser
 function State($what) { $names = @(Get-ChildItem $tok -EA SilentlyContinue | Where-Object PSChildName -like 'GoogleSapi*' | ForEach-Object { "$($_.PSChildName)='$($_.GetValue(''))'" }) -join ' '
     $a = $hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'); "${what}: [$names] $(if ($a) { $a.GetValue('VoiceId') + ' lang ' + $a.GetValue('Language') + ' ' + $a.GetValue('Gender') }) files: $((Get-ChildItem "$inst\voices" -EA SilentlyContinue).BaseName -join ' ')" }
 $noDownload = [Action[int]] { param($p) throw 'must not download' }
+$loc = $asm.GetType('GoogleSapi.Manager.L'); function Tongue($x) { $loc.GetMethod('Choose', $any).Invoke($null, @($x)) }
 try {
+    Tongue 'ru'
     foreach ($o in 'GoogleSapi_a', 'GoogleSapi_b') { New-Item "$tok\$o\Attributes" -Force | Out-Null }   # left by version 1.0
-    Call Install; "installed: exe $(Test-Path "$inst\GoogleSapi.exe"), class $(Test-Path $cls), uninstall entry $(Test-Path $un), shortcut $(Test-Path $lnk)"
+    Call Install; "installed: exe $(Test-Path "$inst\GoogleSapi.exe"), class $(Test-Path $cls), uninstall entry $(Test-Path $un), shortcut $(Test-Path $lnk), old one $(Test-Path "$Temp\old.lnk")"
     $dir = (New-Object -ComObject Shell.Application).NameSpace($Temp); $l = $dir.ParseName((Split-Path $lnk -Leaf)).GetLink; "shortcut opens: $($l.Path), folder $($l.WorkingDirectory), correct $($l.Path -eq "$inst\GoogleSapi.exe")"
     Put Here $inst; State 'after install over 1.0'
     foreach ($k in 'GoogleSapi', 'GoogleSapi\Attributes') { $rk = $hk.OpenSubKey("Software\Microsoft\Speech\Voices\Tokens\$k"); $r = $rk.GetAccessControl().GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) | Where-Object IdentityReference -eq 'S-1-5-32-545'; "  rights of ordinary users on ${k}: $($r.RegistryRights)" }
@@ -27,7 +29,7 @@ try {
     Call Select @($cat, $byId['he-il-x-multi:hea']); State 'chosen Hebrew'; New-Item "$Temp\go" -ItemType File | Out-Null
     $jobs | ForEach-Object { [void]$_.WaitForExit(20000) }; foreach ($ps in 'System32', 'SysWOW64') { Get-Content "$Temp\$ps.txt", "$Temp\$ps.err" -Encoding UTF8 }
     Call Sample @($byId["${B}:dfc"], '1', $true); 'silent sample of a voice that is not chosen: ok'
-    $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat), $null)
+    $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, $null), $null)
     $w.StartPosition = 'Manual'; $w.Location = New-Object Drawing.Point -30000, -30000; $w.ShowInTaskbar = $false; $w.Show()
     function G($n) { $w.GetType().GetField($n, $any).GetValue($w) }
     $l = G language; $vo = G voice; $s = G search; $pl = G packages; "status: $((G status).Text)"
@@ -51,6 +53,19 @@ try {
     (G onlyLocal).Checked = $true; "only downloaded: $($pl.Items.Count)"; (G onlyLocal).Checked = $false; $pl.SelectedIndex = 0
     $c = $l; $seen = @(); while ($c) { if ($c.CanSelect -and $c.TabStop) { $seen += "$($c.GetType().Name):$($c.AccessibilityObject.Name)" }; $c = $w.GetNextControl($c, $true) }; 'Tab: ' + ($seen -join ' > ')
     $w.Dispose()
+    foreach ($code in 'ru', 'en', 'he') {
+        Tongue $code; $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, $null), $null)
+        $w.StartPosition = 'Manual'; $w.Location = New-Object Drawing.Point -30000, -30000; $w.ShowInTaskbar = $false; $w.Show()
+        $texts = @(); $names = @(); $cut = @(); $q = New-Object Collections.Queue; $q.Enqueue($w)
+        while ($q.Count) { $c = $q.Dequeue(); foreach ($x in $c.Controls) { $q.Enqueue($x) }
+            if ($c -is [Windows.Forms.ButtonBase] -or $c -is [Windows.Forms.Label]) { $texts += $c.Text; if ($c.Right -gt $c.Parent.ClientSize.Width + 1 -or $c.Left -lt -1) { $cut += $c.Text } } }
+        $keys = $texts | ForEach-Object { if ($_ -match '&(.)') { $matches[1].ToLower() } else { "none:$_" } }
+        $c = (G language); while ($c) { if ($c.CanSelect -and $c.TabStop) { $names += $c.AccessibilityObject.Name }; $c = $w.GetNextControl($c, $true) }
+        "== ${code}: '$($w.Text)', right to left $($w.RightToLeftLayout), letters $($keys.Count), repeated: $(($keys | Group-Object | Where-Object Count -gt 1).Name -join ' '), cut off: $($cut -join ' | ')"; "   $($names -join ' > ')"; "   $((G status).Text)"; "   $((G packages).SelectedItem)"; (G readers).Items | ForEach-Object { "   $_" }
+        foreach ($s2 in 'иврит', 'hebrew', 'עברית') { (G search).Text = $s2; "   search ${s2}: $((G packages).Items.Count)" }
+        $w.Dispose()
+    }
+    Tongue 'ru'
     Call Select @($cat, $byId["${N}:dfc"]); Call Remove @($N); State 'deleted the package in use, same language is left'
     Call Remove @($B); State 'deleted the last Russian package'; "  auto voices left: $($hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes').GetValue('AutoVoices'))"
     Put Here $app; Call Install; Put Here $inst; State 'update keeps the choice and deleted packages'

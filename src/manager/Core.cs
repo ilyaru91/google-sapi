@@ -25,14 +25,13 @@ namespace GoogleSapi.Manager
         {
             get
             {
-                string kind = Id.EndsWith("-seanet") ? "Natural" : "обычные", family = Regex.Match(Id, "-x-([a-z]+)").Groups[1].Value;
-                return new CultureInfo(Language).DisplayName + ", " + kind + (family == "multi" ? "" : " " + family);
+                string kind = Id.EndsWith("-seanet") ? "Natural" : L.T("обычные"), family = Regex.Match(Id, "-x-([a-z]+)").Groups[1].Value;
+                return L.Language(Language) + ", " + kind + (family == "multi" ? "" : " " + family);
             }
         }
         public override string ToString()
         {
-            string state = (OnDisk ? "скачан" : "не скачан") + ", голосов " + Voices.Count;
-            return string.Format("{0}, {1:0.0} МБ, {2}", Name, Size / 1048576.0, state);
+            return L.F(OnDisk ? "{0}, {1:0.0} МБ, скачан, голосов {2}" : "{0}, {1:0.0} МБ, не скачан, голосов {2}", Name, Size / 1048576.0, Voices.Count);
         }
     }
 
@@ -100,7 +99,7 @@ namespace GoogleSapi.Manager
             var list = new List<Package>();
             for (; ; p = Packages[p.Needs])
             {
-                if (list.Contains(p)) throw new InvalidDataException("Ошибка в каталоге голосов.");
+                if (list.Contains(p)) throw new InvalidDataException(L.T("Ошибка в каталоге голосов."));
                 list.Insert(0, p);
                 if (p.Needs == "") return list;
             }
@@ -109,7 +108,8 @@ namespace GoogleSapi.Manager
 
     static class Core
     {
-        public const string Title = "Голоса Google для SAPI 5";
+        public static string Title { get { return L.T("Голоса Google для SAPI 5"); } }
+        const string EnglishTitle = "Google Voices for SAPI 5";
         const string Clsid = "{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}";
         const string ClassKey = @"SOFTWARE\Classes\CLSID\" + Clsid;
         const string TokensKey = @"SOFTWARE\Microsoft\Speech\Voices\Tokens";
@@ -125,7 +125,8 @@ namespace GoogleSapi.Manager
         public static readonly string Installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GoogleSapi");
         public static readonly string Staging = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoogleSapi", "download");
         static readonly string NvdaVoices = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"nvda\googleTtsForNvda\voices");
-        static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), Title + ".lnk");
+        static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), EnglishTitle + ".lnk");
+        static readonly string OldShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "Голоса Google для SAPI 5.lnk");  // before 1.3
 
         public static bool RunsInstalled { get { return string.Equals(Here, Installed, StringComparison.OrdinalIgnoreCase); } }
         public static bool IsInstalled { get { return File.Exists(Path.Combine(Installed, "GoogleSapi.exe")); } }
@@ -175,7 +176,7 @@ namespace GoogleSapi.Manager
                 using (var hive = Machine(view))
                 using (var key = hive.OpenSubKey(AttributesKey, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.QueryValues | RegistryRights.SetValue))
                 {
-                    if (key == null) throw new InvalidOperationException("Голос Google TTS не найден в системе. Запустите установку ещё раз.");
+                    if (key == null) throw new InvalidOperationException(L.T("Голос Google TTS не найден в системе. Запустите установку ещё раз."));
                     key.SetValue("VoiceId", v.Id);
                     key.SetValue("Gender", v.Gender == "male" ? "Male" : "Female");
                     s.Write(key, v);
@@ -224,7 +225,7 @@ namespace GoogleSapi.Manager
         static void Download(Package p, string target, Action<long> progress)
         {
             var uri = new Uri(p.Url);
-            if (uri.Scheme != "https" || uri.Host != "dl.google.com") throw new InvalidDataException("Неожиданный адрес голоса.");
+            if (uri.Scheme != "https" || uri.Host != "dl.google.com") throw new InvalidDataException(L.T("Неожиданный адрес для скачивания."));
             var request = (HttpWebRequest)WebRequest.Create(uri);
             request.AllowAutoRedirect = false;
             request.Timeout = request.ReadWriteTimeout = 30000;
@@ -233,7 +234,7 @@ namespace GoogleSapi.Manager
             {
                 using (var response = (HttpWebResponse)request.GetResponse())
                 {
-                    if (response.StatusCode != HttpStatusCode.OK) throw new WebException("Сервер Google ответил: " + (int)response.StatusCode);
+                    if (response.StatusCode != HttpStatusCode.OK) throw new WebException(L.F("Сервер ответил: {0}", (int)response.StatusCode));
                     using (var input = response.GetResponseStream()) using (var output = File.Create(part))
                     {
                         var buffer = new byte[131072];
@@ -241,13 +242,13 @@ namespace GoogleSapi.Manager
                         for (int n; (n = input.Read(buffer, 0, buffer.Length)) > 0;)
                         {
                             have += n;
-                            if (have > p.Size) throw new InvalidDataException("Файл больше, чем указано в каталоге.");
+                            if (have > p.Size) throw new InvalidDataException(L.T("Файл больше, чем должен быть."));
                             output.Write(buffer, 0, n);
                             progress(have);
                         }
                     }
                 }
-                if (!Matches(part, p)) throw new InvalidDataException("Файл скачался с ошибкой. Попробуйте ещё раз.");
+                if (!Matches(part, p)) throw new InvalidDataException(L.T("Файл скачался с ошибкой. Попробуйте ещё раз."));
                 File.Delete(target);
                 File.Move(part, target);
             }
@@ -274,7 +275,7 @@ namespace GoogleSapi.Manager
             voice.AudioOutputStream = memory;
             voice.Speak(text, 0);
             foreach (byte b in (byte[])memory.GetData()) if (b != 0) return;
-            throw new InvalidOperationException("голос не издал ни звука");
+            throw new InvalidOperationException(L.T("голос не издал ни звука"));
         }
 
         /// <summary>Runs a copy of this program with administrator rights. False: the user said no.</summary>
@@ -286,7 +287,7 @@ namespace GoogleSapi.Manager
                 using (var p = Process.Start(info))
                 {
                     p.WaitForExit();
-                    if (p.ExitCode != 0) throw new InvalidOperationException("Действие не выполнено.");
+                    if (p.ExitCode != 0) throw new InvalidOperationException(L.T("Действие не выполнено."));
                     return true;
                 }
             }
@@ -315,7 +316,7 @@ namespace GoogleSapi.Manager
                 try
                 {
                     File.Copy(VoiceFile(staging, p), temporary, true);
-                    if (!Matches(temporary, p)) throw new InvalidDataException("Файл голоса повреждён.");
+                    if (!Matches(temporary, p)) throw new InvalidDataException(L.T("Файл голоса повреждён."));
                     File.Delete(target);
                     File.Move(temporary, target);
                 }
@@ -382,14 +383,14 @@ namespace GoogleSapi.Manager
 
         static void RequireInstalled()
         {
-            if (!RunsInstalled) throw new InvalidOperationException("Сначала установите программу.");
+            if (!RunsInstalled) throw new InvalidOperationException(L.T("Сначала установите программу."));
         }
 
         public static void Install()
         {
-            if (RunsInstalled) throw new InvalidOperationException("Программа уже установлена.");
+            if (RunsInstalled) throw new InvalidOperationException(L.T("Программа уже установлена."));
             foreach (string need in new[] { "node.exe", "GoogleSapiEngine.dll", @"server\server.js", @"engine\bindings_main.wasm" })
-                if (!File.Exists(Path.Combine(Here, need))) throw new FileNotFoundException("В папке программы не хватает файла " + need);
+                if (!File.Exists(Path.Combine(Here, need))) throw new FileNotFoundException(L.F("В папке программы не хватает файла {0}", need));
             StopServer();
             Directory.CreateDirectory(Installed);
             CleanOld();
@@ -414,8 +415,8 @@ namespace GoogleSapi.Manager
             using (var hive = Machine(RegistryView.Registry64)) using (var key = hive.CreateSubKey(UninstallKey))
             {
                 string exe = Path.Combine(Installed, "GoogleSapi.exe");
-                key.SetValue("DisplayName", Title);
-                key.SetValue("DisplayVersion", "1.2");
+                key.SetValue("DisplayName", EnglishTitle);
+                key.SetValue("DisplayVersion", Updater.Short(Updater.Mine));
                 key.SetValue("DisplayIcon", exe);
                 key.SetValue("InstallLocation", Installed);
                 key.SetValue("UninstallString", "\"" + exe + "\" --uninstall");
@@ -423,6 +424,7 @@ namespace GoogleSapi.Manager
                 key.SetValue("NoRepair", 1);
             }
             EnsureToken(Load(Installed));
+            File.Delete(OldShortcut);
             CreateShortcut(Shortcut, Path.Combine(Installed, "GoogleSapi.exe"), Installed);
         }
 
@@ -479,6 +481,7 @@ namespace GoogleSapi.Manager
                 }
             using (var hive = Machine(RegistryView.Registry64)) hive.DeleteSubKeyTree(UninstallKey, false);
             Registry.CurrentUser.DeleteSubKeyTree(@"Software\GoogleSapi", false);
+            File.Delete(OldShortcut);
             File.Delete(Shortcut);
             StopServer();
             foreach (string folder in new[] { "server", "engine", "voices", "licenses" })

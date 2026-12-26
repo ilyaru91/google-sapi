@@ -1,30 +1,32 @@
-# Голоса Google для SAPI 5
+# Google Voices for SAPI 5
 
-Голоса Google в NVDA, Балаболке и любых других программах с поддержкой SAPI 5, 64- и 32-битных. Работает без интернета и без Chrome.
+Google voices in NVDA, Balabolka and any other SAPI 5 program, 64- and 32-bit. Works offline and without Chrome.
 
-В программах появляется один голос, «Google TTS». Каким языком и голосом он говорит, выбирается в менеджере `GoogleSapi.exe`. Он же устанавливает программу, скачивает и удаляет пакеты голосов. Может читать каждый алфавит своим голосом.
+Programs see one voice, "Google TTS". Its language and voice are chosen in the manager, `GoogleSapi.exe`, which also installs the program, downloads and deletes voice packages, updates itself, and can give every alphabet its own voice.
 
-Как установить и пользоваться, написано в [README.txt](README.txt).
+Instructions: [English](docs/README.en.txt), [русский](docs/README.ru.txt), [עברית](docs/README.he.txt). Downloads are on the releases page.
 
-## Устройство
+## Layout
 
-| Папка | Что внутри |
+| Folder | Contents |
 |---|---|
-| `src/server` | Общий фоновый процесс (Node.js): движок Google WASM, очередь, прерывания, деление текста по языкам |
-| `src/sapi` | Движок SAPI 5 (C#), который загружают программы. Говорит с фоновым процессом через именованный канал |
-| `src/manager` | Установщик и менеджер пакетов (C#, WinForms) |
-| `dev` | Проверки и замеры |
+| `src/server` | The shared background process (Node.js): Google's WASM engine, queue, interruption, division of text by language |
+| `src/sapi` | The SAPI 5 engine (C#) that programs load. Talks to the background process through a named pipe |
+| `src/manager` | Installer, package manager and updater (C#, WinForms). Texts are in `Texts.cs` |
+| `dev` | Tests and measurements |
 
-## Сборка
+## Building
 
-Нужны Git Bash, Python 3 и компилятор C#, который уже есть в Windows. В репозитории нет чужих файлов, их нужно положить самому:
+Needs Git Bash, Python 3 and the C# compiler that is part of Windows. Files of others are not in the repository:
 
-- `vendor/node/node.exe` и `vendor/node/LICENSE`: Node.js для Windows x64 (использован 26.15.1);
-- `devdata/engine`: движок Google WASM TTS 20260917.1, например из дополнения NVDA googleTtsForNvda;
-- `devdata/voices`: по желанию, пакеты `.zvoice`.
+- `vendor/node/node.exe` and `vendor/node/LICENSE`: Node.js for Windows x64 (26.15.1 is used);
+- `devdata/engine`: Google WASM TTS engine 20260917.1, for example from the NVDA add-on googleTtsForNvda;
+- `devdata/voices`: optional `.zvoice` packages.
 
-Затем `./build.sh`. Готовая программа появится в `out/app`, архив для релиза в `out/release`.
+Then run `./build.sh`. The program appears in `out/app`, the archive for a release in `out/release`.
 
-## Права
+A release needs the tag `v` + the `VERSION` in `build.sh` and the archive `GoogleSapi-<version>.zip`: the updater looks for exactly these.
 
-Движок и голоса принадлежат Google. Проект для личного использования, с Google не связан.
+## Rights
+
+The engine and the voices belong to Google. For personal use; not affiliated with Google.
