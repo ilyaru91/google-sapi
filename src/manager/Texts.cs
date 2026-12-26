@@ -155,11 +155,7 @@ namespace GoogleSapi.Manager
             "В обновлении не хватает нужных данных, оно не установлено.", "The update lacks required data and has not been installed.", "חסרים בעדכון נתונים נדרשים, והוא לא הותקן.",
 
             // Installing
-            "Программа уже установлена. Обновить её файлы из этой папки?\n\nГолоса и настройки сохранятся.", "The program is already installed. Update it from this folder?\n\nVoices and settings will be kept.", "התוכנה כבר מותקנת. לעדכן אותה מהתיקייה הזאת?\n\nהקולות וההגדרות יישמרו.",
-            "Установить голоса Google для SAPI 5?\n\nWindows попросит права администратора. Ваши текущие голоса и настройки не изменятся.", "Install Google Voices for SAPI 5?\n\nWindows will ask for administrator rights. Your current voices and settings will not change.", "להתקין את קולות Google עבור SAPI 5?\n\nWindows יבקש הרשאות מנהל. הקולות וההגדרות הנוכחיים לא ישתנו.",
             "Окно уже открыто.", "The window is already open.", "החלון כבר פתוח.",
-            "Удалить программу и все её голоса?\n\nЕсли Google TTS выбран в NVDA или другой программе, сначала переключитесь на другой голос.", "Remove the program and all its voices?\n\nIf NVDA or another program uses Google TTS, switch to another voice first.", "להסיר את התוכנה ואת כל הקולות שלה?\n\nאם Google TTS נבחר ב-NVDA או בתוכנה אחרת, יש לעבור קודם לקול אחר.",
-            "Программа удалена. Остатки файлов исчезнут после перезагрузки.", "The program has been removed. Remaining files will disappear after a restart.", "התוכנה הוסרה. שאריות הקבצים ייעלמו לאחר הפעלה מחדש.",
 
             // Errors
             "Ошибка в каталоге голосов.", "The voice catalogue has an error.", "יש שגיאה בקטלוג הקולות.",
@@ -172,8 +168,6 @@ namespace GoogleSapi.Manager
             "Действие не выполнено.", "The operation was not completed.", "הפעולה לא הושלמה.",
             "Файл голоса повреждён.", "The voice file is damaged.", "קובץ הקול פגום.",
             "Сначала установите программу.", "Install the program first.", "יש להתקין קודם את התוכנה.",
-            "Программа уже установлена.", "The program is already installed.", "התוכנה כבר מותקנת.",
-            "В папке программы не хватает файла {0}", "A file is missing from the program folder: {0}", "חסר קובץ בתיקיית התוכנה: {0}",
 
             // Alphabets
             "Кириллица", "Cyrillic", "קירילית",

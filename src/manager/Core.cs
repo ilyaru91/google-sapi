@@ -109,7 +109,6 @@ namespace GoogleSapi.Manager
     static class Core
     {
         public static string Title { get { return L.T("Голоса Google для SAPI 5"); } }
-        const string EnglishTitle = "Google Voices for SAPI 5";
         const string Clsid = "{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}";
         const string ClassKey = @"SOFTWARE\Classes\CLSID\" + Clsid;
         const string TokensKey = @"SOFTWARE\Microsoft\Speech\Voices\Tokens";
@@ -118,18 +117,24 @@ namespace GoogleSapi.Manager
         const string OldPrefix = "GoogleSapi_";                  // version 1.0 had a token for every voice
         const string SampleKey = @"Software\GoogleSapi\Sample";
         public const string VoiceName = "Google TTS";
+#if TEST
+        static RegistryHive Hive = RegistryHive.CurrentUser;
+#else
         static RegistryHive Hive = RegistryHive.LocalMachine;     // tests point this at the current user
+#endif
         static readonly RegistryView[] Views = { RegistryView.Registry64, RegistryView.Registry32 };
 
         public static readonly string Here = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
+#if TEST
+        public static readonly string Installed = Here;
+#else
         public static readonly string Installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "GoogleSapi");
+#endif
         public static readonly string Staging = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GoogleSapi", "download");
         static readonly string NvdaVoices = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"nvda\googleTtsForNvda\voices");
-        static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), EnglishTitle + ".lnk");
         static readonly string OldShortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonPrograms), "Голоса Google для SAPI 5.lnk");  // before 1.3
 
         public static bool RunsInstalled { get { return string.Equals(Here, Installed, StringComparison.OrdinalIgnoreCase); } }
-        public static bool IsInstalled { get { return File.Exists(Path.Combine(Installed, "GoogleSapi.exe")); } }
 
         static RegistryKey Machine(RegistryView view) { return RegistryKey.OpenBaseKey(Hive, view); }
         static string VoiceFile(string root, Package p) { return Path.Combine(root, p.Id + ".zvoice"); }
@@ -386,19 +391,11 @@ namespace GoogleSapi.Manager
             if (!RunsInstalled) throw new InvalidOperationException(L.T("Сначала установите программу."));
         }
 
-        public static void Install()
+        /// <summary>The installer has copied the files. Tells Windows about the voice.</summary>
+        public static void Register()
         {
-            if (RunsInstalled) throw new InvalidOperationException(L.T("Программа уже установлена."));
-            foreach (string need in new[] { "node.exe", "GoogleSapiEngine.dll", @"server\server.js", @"engine\bindings_main.wasm" })
-                if (!File.Exists(Path.Combine(Here, need))) throw new FileNotFoundException(L.F("В папке программы не хватает файла {0}", need));
-            StopServer();
-            Directory.CreateDirectory(Installed);
+            RequireInstalled();
             CleanOld();
-            foreach (string file in new[] { "node.exe", "GoogleSapiEngine.dll", "GoogleSapi.exe" }) Replace(Path.Combine(Here, file), Path.Combine(Installed, file));
-            // An update must not bring back packages the user has deleted.
-            bool first = !Directory.Exists(Path.Combine(Installed, "voices"));
-            foreach (string folder in first ? new[] { "server", "engine", "licenses", "voices" } : new[] { "server", "engine", "licenses" }) CopyFolder(Path.Combine(Here, folder), Path.Combine(Installed, folder));
-
             string dll = Path.Combine(Installed, "GoogleSapiEngine.dll");
             foreach (var view in Views)
                 using (var hive = Machine(view)) using (var key = hive.CreateSubKey(ClassKey)) using (var server = key.CreateSubKey("InprocServer32"))
@@ -412,62 +409,14 @@ namespace GoogleSapi.Manager
                     // Not Uri.AbsoluteUri: the CLR does not understand %20 here and reports "file not found".
                     server.SetValue("CodeBase", "file:///" + dll.Replace('\\', '/'));
                 }
-            using (var hive = Machine(RegistryView.Registry64)) using (var key = hive.CreateSubKey(UninstallKey))
-            {
-                string exe = Path.Combine(Installed, "GoogleSapi.exe");
-                key.SetValue("DisplayName", EnglishTitle);
-                key.SetValue("DisplayVersion", Updater.Short(Updater.Mine));
-                key.SetValue("DisplayIcon", exe);
-                key.SetValue("InstallLocation", Installed);
-                key.SetValue("UninstallString", "\"" + exe + "\" --uninstall");
-                key.SetValue("NoModify", 1);
-                key.SetValue("NoRepair", 1);
-            }
             EnsureToken(Load(Installed));
+            // Before 1.4 the program installed itself. Now the installer has its own entry in the list of programs.
+            using (var hive = Machine(RegistryView.Registry64)) hive.DeleteSubKeyTree(UninstallKey, false);
             File.Delete(OldShortcut);
-            CreateShortcut(Shortcut, Path.Combine(Installed, "GoogleSapi.exe"), Installed);
         }
 
-        // WScript.Shell cannot write Cyrillic file names when the system code page is Western, this can.
-        static void CreateShortcut(string file, string target, string folder)
-        {
-            var link = (IShellLink)new ShellLink();
-            try
-            {
-                link.SetPath(target);
-                link.SetWorkingDirectory(folder);
-                ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Save(file, true);
-            }
-            finally { Marshal.ReleaseComObject(link); }
-        }
-
-        [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
-        class ShellLink { }
-
-        [ComImport, Guid("000214F9-0000-0000-C000-000000000046"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        interface IShellLink
-        {
-            void GetPath(IntPtr file, int size, IntPtr data, uint flags);
-            void GetIDList(out IntPtr list);
-            void SetIDList(IntPtr list);
-            void GetDescription(IntPtr text, int size);
-            void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string text);
-            void GetWorkingDirectory(IntPtr folder, int size);
-            void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string folder);
-            void GetArguments(IntPtr text, int size);
-            void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string text);
-            void GetHotkey(out short key);
-            void SetHotkey(short key);
-            void GetShowCmd(out int command);
-            void SetShowCmd(int command);
-            void GetIconLocation(IntPtr file, int size, out int index);
-            void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string file, int index);
-            void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
-            void Resolve(IntPtr window, uint flags);
-            void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
-        }
-
-        public static void Uninstall()
+        /// <summary>Before the uninstaller deletes the files.</summary>
+        public static void Unregister()
         {
             RequireInstalled();
             foreach (var view in Views)
@@ -479,26 +428,27 @@ namespace GoogleSapi.Manager
                                 tokens.DeleteSubKeyTree(name, false);
                     hive.DeleteSubKeyTree(ClassKey, false);
                 }
-            using (var hive = Machine(RegistryView.Registry64)) hive.DeleteSubKeyTree(UninstallKey, false);
             Registry.CurrentUser.DeleteSubKeyTree(@"Software\GoogleSapi", false);
-            File.Delete(OldShortcut);
-            File.Delete(Shortcut);
-            StopServer();
-            foreach (string folder in new[] { "server", "engine", "voices", "licenses" })
-            {
-                string path = Path.Combine(Installed, folder);
-                if (Directory.Exists(path)) Directory.Delete(path, true);
-            }
+            StopServer(Installed);
+            string voices = Path.Combine(Installed, "voices");
+            if (Directory.Exists(voices)) Directory.Delete(voices, true);
             CleanOld();
-            foreach (string file in Directory.GetFiles(Installed)) DeleteNowOrLater(file);
-            // This program is still running from the folder, so Windows removes the rest at the next start.
+            foreach (string file in new[] { "node.exe", "GoogleSapiEngine.dll" }) DeleteNowOrLater(Path.Combine(Installed, file));
+            // If a program still holds the engine, its folder goes at the next start of Windows.
             MoveFileEx(Installed, null, 4);
         }
 
-        /// <summary>Only our own background process: matched by the full path of its program file.</summary>
-        static void StopServer()
+        /// <summary>Moves a file out of the way of a new one. A program that uses the old file keeps working with it.</summary>
+        public static void Free(string file)
         {
-            string node = Path.Combine(Installed, "node.exe");
+            if (Path.GetFileName(file) == "node.exe") StopServer(Path.GetDirectoryName(file));
+            MoveAside(file);
+        }
+
+        /// <summary>Only our own background process: matched by the full path of its program file.</summary>
+        static void StopServer(string folder)
+        {
+            string node = Path.Combine(folder, "node.exe");
             foreach (var p in Process.GetProcessesByName("node"))
                 using (p)
                 {
@@ -513,47 +463,28 @@ namespace GoogleSapi.Manager
                 }
         }
 
-        // A DLL that some program is using cannot be deleted, but it can be renamed.
-        static void Replace(string source, string target)
-        {
-            if (File.Exists(target))
-            {
-                try { File.Delete(target); }
-                catch (Exception e)
-                {
-                    if (!(e is IOException) && !(e is UnauthorizedAccessException)) throw;
-                    string old = target + "." + Guid.NewGuid().ToString("N") + ".old";
-                    File.Move(target, old);
-                    MoveFileEx(old, null, 4);
-                }
-            }
-            File.Copy(source, target);
-        }
         static void DeleteNowOrLater(string file)
         {
             try { File.Delete(file); }
             catch (Exception e)
             {
                 if (!(e is IOException) && !(e is UnauthorizedAccessException)) throw;
-                // Renamed first: otherwise a restart would delete the file of a fresh installation.
-                string old = file + "." + Guid.NewGuid().ToString("N") + ".old";
-                File.Move(file, old);
-                MoveFileEx(old, null, 4);
+                MoveAside(file);
             }
+        }
+        // A DLL that some program is using cannot be deleted, but it can be renamed.
+        static void MoveAside(string file)
+        {
+            // Renamed first: otherwise a restart would delete the file of a fresh installation.
+            string old = file + "." + Guid.NewGuid().ToString("N") + ".old";
+            File.Move(file, old);
+            MoveFileEx(old, null, 4);
         }
         static void CleanOld()
         {
             foreach (string file in Directory.GetFiles(Installed, "*.old"))
                 try { File.Delete(file); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
-        static void CopyFolder(string from, string to)
-        {
-            if (!Directory.Exists(from)) return;
-            Directory.CreateDirectory(to);
-            foreach (string file in Directory.GetFiles(from)) File.Copy(file, Path.Combine(to, Path.GetFileName(file)), true);
-            foreach (string folder in Directory.GetDirectories(from)) CopyFolder(folder, Path.Combine(to, Path.GetFileName(folder)));
-        }
-
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool MoveFileEx(string from, string to, int flags);
     }

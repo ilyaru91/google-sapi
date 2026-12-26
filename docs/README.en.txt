@@ -1,8 +1,9 @@
 Google Voices for SAPI 5
 
 Installation
-1. Run GoogleSapi.exe, answer "Yes" and confirm the Windows request for administrator rights.
-2. The manager window opens. If there are no voices yet, find a package and press "Download package".
+1. Run GoogleSapi-Setup and confirm the Windows request for administrator rights. The installer is not signed,
+   so Windows may warn about an unknown publisher.
+2. At the end the voice manager opens. If there are no voices yet, find a package and press "Download package".
    Packages already downloaded by the NVDA add-on googleTtsForNvda are taken from the disk. The rest come
    from dl.google.com. Escape cancels a download.
 3. At the top of the window choose a language and a voice, then press "Use this voice".
@@ -41,4 +42,5 @@ How it works
 Chrome is not needed. All programs share one background process, node.exe. It starts by itself and closes
 10 minutes after the last speaking program. The internet is needed only for new voices and updates.
 
-The engine and the voices belong to Google. For personal use, not for redistribution.
+The engine comes from Chromium under the BSD license, see the licenses folder. The voices belong to Google, they are
+not included and are downloaded from its server. The program is not affiliated with Google.

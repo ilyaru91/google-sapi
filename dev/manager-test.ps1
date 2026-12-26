@@ -6,8 +6,9 @@ $asm = [Reflection.Assembly]::LoadFrom("$app\GoogleSapi.exe"); Add-Type -Assembl
 $any = [Reflection.BindingFlags]'NonPublic,Public,Static,Instance'; $core = $asm.GetType('GoogleSapi.Manager.Core')
 function Put($n, $v) { $core.GetField($n, $any).SetValue($null, $v) }
 function Call($n, [object[]]$a) { try { $core.GetMethod($n, $any).Invoke($null, $a) } catch { throw $_.Exception.GetBaseException() } }
-Put Installed $inst; Put Here $app; Put Staging "$Temp\staging"; $lnk = Join-Path $Temp (Split-Path $core.GetField('Shortcut', $any).GetValue($null) -Leaf); "shortcut name: $(Split-Path $lnk -Leaf)"; Put Shortcut $lnk; Put OldShortcut "$Temp\old.lnk"; New-Item "$Temp\old.lnk" -ItemType File | Out-Null; Put Hive ([Microsoft.Win32.RegistryHive]::CurrentUser)
-$tok = 'HKCU:\Software\Microsoft\Speech\Voices\Tokens'; $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GoogleSapi'
+Put Installed $inst; Put Here $app; Put Staging "$Temp\staging"; Put Hive ([Microsoft.Win32.RegistryHive]::CurrentUser)
+$tok = 'HKCU:\Software\Microsoft\Speech\Voices\Tokens'; function Copy-App { foreach ($f in 'GoogleSapi.exe', 'GoogleSapiEngine.dll', 'node.exe') { if (Test-Path "$inst\$f") { Call Free @("$inst\$f") } }; New-Item $inst -ItemType Directory -Force | Out-Null; Get-ChildItem $app | Where-Object { $_.Name -ne 'voices' -or -not (Test-Path "$inst\voices") } | Copy-Item -Destination $inst -Recurse -Force }   # what the installer does
+$un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GoogleSapi'
 $cls = 'HKCU:\Software\Classes\CLSID\{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}'
 $hk = [Microsoft.Win32.Registry]::CurrentUser
 function State($what) { $names = @(Get-ChildItem $tok -EA SilentlyContinue | Where-Object PSChildName -like 'GoogleSapi*' | ForEach-Object { "$($_.PSChildName)='$($_.GetValue(''))'" }) -join ' '
@@ -17,8 +18,7 @@ $loc = $asm.GetType('GoogleSapi.Manager.L'); function Tongue($x) { $loc.GetMetho
 try {
     Tongue 'ru'
     foreach ($o in 'GoogleSapi_a', 'GoogleSapi_b') { New-Item "$tok\$o\Attributes" -Force | Out-Null }   # left by version 1.0
-    Call Install; "installed: exe $(Test-Path "$inst\GoogleSapi.exe"), class $(Test-Path $cls), uninstall entry $(Test-Path $un), shortcut $(Test-Path $lnk), old one $(Test-Path "$Temp\old.lnk")"
-    $dir = (New-Object -ComObject Shell.Application).NameSpace($Temp); $l = $dir.ParseName((Split-Path $lnk -Leaf)).GetLink; "shortcut opens: $($l.Path), folder $($l.WorkingDirectory), correct $($l.Path -eq "$inst\GoogleSapi.exe")"
+    New-Item $un -Force | Out-Null; Copy-App; Put Here $inst; Call Register; "installed: exe $(Test-Path "$inst\GoogleSapi.exe"), class $(Test-Path $cls), entry of 1.3 $(Test-Path $un)"
     Put Here $inst; State 'after install over 1.0'
     foreach ($k in 'GoogleSapi', 'GoogleSapi\Attributes') { $rk = $hk.OpenSubKey("Software\Microsoft\Speech\Voices\Tokens\$k"); $r = $rk.GetAccessControl().GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) | Where-Object IdentityReference -eq 'S-1-5-32-545'; "  rights of ordinary users on ${k}: $($r.RegistryRights)" }
     $cat = Call Load @($inst); $pk = $cat.GetType().GetField('Packages', $any).GetValue($cat); $N = 'ru-ru-x-multi-seanet'; $B = 'ru-ru-x-multi'; $H = 'he-il-x-multi'
@@ -68,11 +68,11 @@ try {
     Tongue 'ru'
     Call Select @($cat, $byId["${N}:dfc"]); Call Remove @($N); State 'deleted the package in use, same language is left'
     Call Remove @($B); State 'deleted the last Russian package'; "  auto voices left: $($hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes').GetValue('AutoVoices'))"
-    Put Here $app; Call Install; Put Here $inst; State 'update keeps the choice and deleted packages'
+    Copy-App; Call Register; State 'update keeps the choice and deleted packages'
     Call Remove @($H); State 'deleted everything'
     Call Fetch @($cat, $pk[$N], $noDownload); Call Add @($N, "$Temp\staging"); State 'downloaded one package'
     try { Call Remove @('..\x'); 'BAD' } catch { "refused bad name: $($_.Exception.Message)" }
-    Call Uninstall; "uninstalled: class $(Test-Path $cls), entry $(Test-Path $un), shortcut $(Test-Path $lnk), user key $(Test-Path HKCU:\Software\GoogleSapi)"; State 'after uninstall'
+    Call Unregister; "uninstalled: class $(Test-Path $cls), user key $(Test-Path HKCU:\Software\GoogleSapi)"; State 'after uninstall'
 } finally {
     foreach ($k in $cls, $un, 'HKCU:\Software\GoogleSapi') { if (Test-Path $k) { Remove-Item -Recurse -Force $k } }
     Get-ChildItem $tok -EA SilentlyContinue | Where-Object PSChildName -like 'GoogleSapi*' | Remove-Item -Recurse -Force

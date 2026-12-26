@@ -2,9 +2,9 @@
 
 Google voices in NVDA, Balabolka and any other SAPI 5 program, 64- and 32-bit. Works offline and without Chrome.
 
-Programs see one voice, "Google TTS". Its language and voice are chosen in the manager, `GoogleSapi.exe`, which also installs the program, downloads and deletes voice packages, updates itself, and can give every alphabet its own voice.
+Programs see one voice, "Google TTS". Its language and voice are chosen in the manager, which also downloads and deletes voice packages, updates itself, and can give every alphabet its own voice.
 
-Instructions: [English](docs/README.en.txt), [русский](docs/README.ru.txt), [עברית](docs/README.he.txt). Downloads are on the releases page.
+Instructions: [English](docs/README.en.txt), [русский](docs/README.ru.txt), [עברית](docs/README.he.txt). The installer is on the [releases page](https://github.com/ilyaru91/google-sapi/releases/latest). It is not signed, so Windows may warn about an unknown publisher.
 
 ## Layout
 
@@ -12,21 +12,25 @@ Instructions: [English](docs/README.en.txt), [русский](docs/README.ru.txt
 |---|---|
 | `src/server` | The shared background process (Node.js): Google's WASM engine, queue, interruption, division of text by language |
 | `src/sapi` | The SAPI 5 engine (C#) that programs load. Talks to the background process through a named pipe |
-| `src/manager` | Installer, package manager and updater (C#, WinForms). Texts are in `Texts.cs` |
+| `src/manager` | Voice and package manager, updater, registration (C#, WinForms). Texts are in `Texts.cs` |
+| `src/setup` | Installer (Inno Setup) |
 | `dev` | Tests and measurements |
 
 ## Building
 
-Needs Git Bash, Python 3 and the C# compiler that is part of Windows. Files of others are not in the repository:
+Needs Git Bash, Inno Setup 6 and the C# compiler that is part of Windows. Files of others are not in the repository:
 
 - `vendor/node/node.exe` and `vendor/node/LICENSE`: Node.js for Windows x64 (26.15.1 is used);
 - `devdata/engine`: Google WASM TTS engine 20260917.1, for example from the NVDA add-on googleTtsForNvda;
 - `devdata/voices`: optional `.zvoice` packages.
 
-Then run `./build.sh`. The program appears in `out/app`, the archive for a release in `out/release`.
+Then run `./build.sh`. The program appears in `out/app`, the installer in `out/release`. `./build.sh test` also builds what `dev/setup-test.ps1` needs.
 
-A release needs the tag `v` + the `VERSION` in `build.sh` and the archive `GoogleSapi-<version>.zip`: the updater looks for exactly these.
+A release needs the tag `v` + the `VERSION` in `build.sh` and the file `GoogleSapi-Setup-<version>.exe`: the updater looks for exactly these.
 
 ## Rights
 
-The engine and the voices belong to Google. For personal use; not affiliated with Google.
+- The speech engine comes from Chromium under the BSD 3-Clause license, Eigen inside it under Apache 2.0. The installer puts the texts into `licenses`.
+- `voices.json`, the list of voices, was prepared by the developers of the NVDA add-on Google TTS For NVDA; see `VOICE_CATALOG_NOTICE.txt` in the `engine` folder.
+- The voices belong to Google. They are not in this repository or in the installer: the manager downloads them from Google's server.
+- Not affiliated with Google.

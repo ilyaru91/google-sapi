@@ -2,8 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using System.IO.Compression;
-using System.Linq;
 using System.Net;
 using System.Reflection;
 using System.Security.Cryptography;
@@ -16,14 +14,14 @@ namespace GoogleSapi.Manager
     sealed class Release
     {
         public Version Version;
-        public string Url, Sha256, AssetId;
+        public string Url, Sha256;
         public long Size;
     }
 
     /// <summary>New versions come from the releases page on GitHub.</summary>
     static class Updater
     {
-        const string Latest = "repos/ilyaru91/google-sapi/releases/latest", Asset = "repos/ilyaru91/google-sapi/releases/assets/";
+        const string Latest = "repos/ilyaru91/google-sapi/releases/latest";
         static readonly string Folder = Path.Combine(Path.GetDirectoryName(Core.Staging), "update");
         static readonly Version mine = Assembly.GetExecutingAssembly().GetName().Version;
 
@@ -46,13 +44,12 @@ namespace GoogleSapi.Manager
                 tag.Groups[3].Success ? int.Parse(tag.Groups[3].Value) : 0, 0) };
             foreach (Dictionary<string, object> a in ((System.Collections.IEnumerable)data["assets"]))
             {
-                if (!Regex.IsMatch((string)a["name"], @"^GoogleSapi-[0-9.]+\.zip$")) continue;
+                if (!Regex.IsMatch((string)a["name"], @"^GoogleSapi-Setup-[0-9.]+\.exe$")) continue;
                 object digest;
                 a.TryGetValue("digest", out digest);
                 var hash = Regex.Match(digest as string ?? "", "^sha256:([0-9a-f]{64})$");
                 if (!hash.Success) throw Incomplete();
                 release.Url = (string)a["browser_download_url"];
-                release.AssetId = Convert.ToInt64(a["id"]).ToString();
                 release.Size = Convert.ToInt64(a["size"]);
                 release.Sha256 = hash.Groups[1].Value;
                 return release;
@@ -63,17 +60,17 @@ namespace GoogleSapi.Manager
         static Exception Incomplete() { return new InvalidDataException(L.T("В обновлении не хватает нужных данных, оно не установлено.")); }
         static Exception Unavailable() { return new IOException(L.T("Страница обновлений недоступна. Проверьте интернет или попробуйте позже.")); }
 
-        /// <summary>Downloads, checks and unpacks. Returns the path of the new installer.</summary>
+        /// <summary>Downloads and checks. Returns the path of the new installer.</summary>
         public static string Fetch(Release r, Action<int> progress)
         {
             if (Directory.Exists(Folder)) Directory.Delete(Folder, true);
             Directory.CreateDirectory(Folder);
-            string zip = Path.Combine(Folder, "update.zip"), files = Path.Combine(Folder, "files");
-            using (var source = OpenAsset(r)) using (var target = File.Create(zip))
+            string setup = Path.Combine(Folder, "GoogleSapi-Setup.exe");
+            using (var response = Open(r)) using (var source = response.GetResponseStream()) using (var target = File.Create(setup))
             {
                 var buffer = new byte[131072];
                 long have = 0;
-                for (int n; (n = source.Stream.Read(buffer, 0, buffer.Length)) > 0;)
+                for (int n; (n = source.Read(buffer, 0, buffer.Length)) > 0;)
                 {
                     have += n;
                     if (have > r.Size) throw new InvalidDataException(L.T("Файл больше, чем должен быть."));
@@ -81,14 +78,12 @@ namespace GoogleSapi.Manager
                     progress((int)(have * 100 / r.Size));
                 }
             }
-            using (var stream = File.OpenRead(zip)) using (var sha = SHA256.Create())
+            using (var stream = File.OpenRead(setup)) using (var sha = SHA256.Create())
                 if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant() != r.Sha256)
                     throw new InvalidDataException(L.T("Файл скачался с ошибкой. Попробуйте ещё раз."));
-            ZipFile.ExtractToDirectory(zip, files);
-            File.Delete(zip);
-            string exe = Path.Combine(files, "GoogleSapi", "GoogleSapi.exe");
-            if (!File.Exists(exe) || AssemblyName.GetAssemblyName(exe).Version != r.Version) throw Incomplete();
-            return exe;
+            var info = FileVersionInfo.GetVersionInfo(setup);
+            if (new Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart, info.FilePrivatePart) != r.Version) throw Incomplete();
+            return setup;
         }
 
         public static void Clean()
@@ -99,25 +94,12 @@ namespace GoogleSapi.Manager
 
         // ---------------------------------------------------------------- GitHub
 
-        sealed class Source : IDisposable
-        {
-            public Stream Stream;
-            public Action Close;
-            public void Dispose() { Close(); }
-        }
-
         static HttpWebRequest Request(string url)
         {
             var request = (HttpWebRequest)WebRequest.Create(url);
             request.UserAgent = "GoogleSapi-Updater";
             request.Timeout = request.ReadWriteTimeout = 20000;
             return request;
-        }
-
-        static bool Hidden(WebException e)
-        {
-            var response = e.Response as HttpWebResponse;
-            return response != null && response.StatusCode == HttpStatusCode.NotFound;
         }
 
         static string ReadLatest()
@@ -128,49 +110,15 @@ namespace GoogleSapi.Manager
                 request.Accept = "application/vnd.github+json";
                 using (var response = request.GetResponse()) using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8)) return reader.ReadToEnd();
             }
-            catch (WebException e)
-            {
-                if (!Hidden(e)) throw Unavailable();
-            }
-            using (var source = Gh("api " + Latest)) using (var reader = new StreamReader(source.Stream, Encoding.UTF8))
-            {
-                string json = reader.ReadToEnd();
-                if (!json.StartsWith("{") || !json.Contains("\"tag_name\"")) throw Unavailable();
-                return json;
-            }
+            catch (WebException) { throw Unavailable(); }
         }
 
-        static Source OpenAsset(Release r)
+        static WebResponse Open(Release r)
         {
             if (!r.Url.StartsWith("https://github.com/ilyaru91/google-sapi/releases/download/", StringComparison.Ordinal))
                 throw new InvalidDataException(L.T("Неожиданный адрес для скачивания."));
-            try
-            {
-                var response = Request(r.Url).GetResponse();
-                return new Source { Stream = response.GetResponseStream(), Close = response.Close };
-            }
-            catch (WebException e)
-            {
-                if (!Hidden(e)) throw Unavailable();
-            }
-            return Gh("api -H \"Accept: application/octet-stream\" " + Asset + r.AssetId);
-        }
-
-        /// <summary>While the repository is private only its owner can read it: through the GitHub program, if the owner has signed in there.</summary>
-        static Source Gh(string arguments)
-        {
-            string exe = (Environment.GetEnvironmentVariable("PATH") ?? "").Split(';').Select(x => x.Trim().Trim('"')).Where(x => Regex.IsMatch(x, @"^[A-Za-z]:\\[^<>|*?]*$"))
-                .Select(x => Path.Combine(x, "gh.exe")).FirstOrDefault(File.Exists);
-            if (exe == null) throw Unavailable();
-            var process = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true });
-            // It must not hang for ever without a network: then its output ends and the check fails.
-            var watch = new System.Threading.Timer(delegate { try { process.Kill(); } catch (Exception) { } }, null, 600000, -1);
-            return new Source { Stream = process.StandardOutput.BaseStream, Close = () =>
-            {
-                watch.Dispose();
-                try { if (!process.WaitForExit(200)) process.Kill(); } catch (InvalidOperationException) { }
-                process.Dispose();
-            } };
+            try { return Request(r.Url).GetResponse(); }
+            catch (WebException) { throw Unavailable(); }
         }
     }
 }

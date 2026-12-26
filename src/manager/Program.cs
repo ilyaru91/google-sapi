@@ -28,16 +28,16 @@ namespace GoogleSapi.Manager
                 if (args.Length == 0) { RunWindow(null); return 0; }
                 switch (args[0])
                 {
-                    case "--install": Core.Install(); return 0;
+                    case "--free": Core.Free(args[1]); return 0;
+                    case "--register": Core.Register(); return 0;
+                    case "--unregister": Core.Unregister(); return 0;
                     case "--add": Core.Add(args[1], args[2]); return 0;
                     case "--remove": Core.Remove(args[1]); return 0;
-                    case "--uninstall":
-                        // Windows Settings starts us without administrator rights.
-                        if (!L.Ask(null, L.T("Удалить программу и все её голоса?\n\nЕсли Google TTS выбран в NVDA или другой программе, сначала переключитесь на другой голос."), true)) return 0;
-                        if (!Core.Elevate(Application.ExecutablePath, "--uninstall-now")) return 0;
-                        L.Tell(L.T("Программа удалена. Остатки файлов исчезнут после перезагрузки."), false);
+                    case "--first":
+                        // The language of the installer, unless the user has already chosen another one here.
+                        if (L.Saved == null && Array.IndexOf(L.Codes, args[1]) >= 0) L.Choose(args[1]);
+                        RunWindow(null);
                         return 0;
-                    case "--uninstall-now": Core.Uninstall(); return 0;
                     case "--updated":
                         // Started by the previous version, which is about to close.
                         try { using (var old = Process.GetProcessById(int.Parse(args[1]))) old.WaitForExit(15000); } catch (ArgumentException) { }
@@ -58,14 +58,7 @@ namespace GoogleSapi.Manager
         {
             if (!Core.RunsInstalled)
             {
-                // Versions before 1.3 spoke only Russian and carried the number 1.0: do not change the language under their users.
-                if (L.Saved == null && Core.IsInstalled && AssemblyName.GetAssemblyName(Path.Combine(Core.Installed, "GoogleSapi.exe")).Version < new Version(1, 3)) L.Choose("ru");
-                string question = Core.IsInstalled
-                    ? "Программа уже установлена. Обновить её файлы из этой папки?\n\nГолоса и настройки сохранятся."
-                    : "Установить голоса Google для SAPI 5?\n\nWindows попросит права администратора. Ваши текущие голоса и настройки не изменятся.";
-                if (!L.Ask(null, L.T(question), false)) return;
-                if (!Core.Elevate(Application.ExecutablePath, "--install")) return;
-                Process.Start(Path.Combine(Core.Installed, "GoogleSapi.exe"));
+                L.Tell(L.T("Сначала установите программу."), true);
                 return;
             }
             bool first;
@@ -440,7 +433,7 @@ namespace GoogleSapi.Manager
                 downloading = false;
                 if (cancel) throw new OperationCanceledException();
                 BeginInvoke((Action)(() => Say(L.T("Скачано, устанавливаю."))));
-                if (!Core.Elevate(exe, "--install")) return L.T("Отменено: права администратора не даны.");
+                if (!Core.Elevate(exe, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LANG=" + L.Current)) return L.T("Отменено: права администратора не даны.");
                 done = true;
                 return "";
             }, () =>

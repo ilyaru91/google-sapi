@@ -1,4 +1,4 @@
-# Checks the updater against the real releases page: finds the latest release, downloads, verifies and unpacks it. Installs nothing.
+﻿# Checks the updater against the real releases page: finds the latest release, downloads and verifies it. Installs nothing.
 param([Parameter(Mandatory)] [string]$Temp, [string]$Pretend = '0.9.0.0')
 $ErrorActionPreference = 'Stop'
 $asm = [Reflection.Assembly]::LoadFile((Resolve-Path "$PSScriptRoot\..\out\app\GoogleSapi.exe").Path)
@@ -15,7 +15,7 @@ $script:last = 0
 $progress = [Action[int]] { param($p) $script:last = $p }
 $t = [Diagnostics.Stopwatch]::StartNew()
 $exe = $u.GetMethod('Fetch', $any).Invoke($null, @($r, $progress))
-"downloaded to $script:last% in $([int]$t.Elapsed.TotalSeconds) s: $exe, version $([Reflection.AssemblyName]::GetAssemblyName($exe).Version)"
+"downloaded to $script:last% in $([int]$t.Elapsed.TotalSeconds) s: $exe, version $((Get-Item $exe).VersionInfo.FileVersion), $((Get-Item $exe).Length) bytes"
 $good = $r.Sha256; $r.Sha256 = '0' * 64
 try { [void]$u.GetMethod('Fetch', $any).Invoke($null, @($r, $progress)); 'WRONG: a damaged file was accepted' } catch { "damaged file refused: $($_.Exception.GetBaseException().Message)" }
 $r.Sha256 = $good; $r.Url = 'https://example.com/x.zip'
