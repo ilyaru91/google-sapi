@@ -8,7 +8,7 @@ using System.Threading;
 
 [assembly: ComVisible(false)]
 [assembly: AssemblyTitle("Google voices for SAPI 5")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 namespace GoogleSapi
 {
@@ -26,14 +26,47 @@ namespace GoogleSapi
         static readonly string Root = Path.GetDirectoryName(new Uri(typeof(Engine).Assembly.CodeBase).LocalPath);
 
         readonly object gate = new object();
-        IntPtr token;
-        string voice;
+        IntPtr token, choice;         // choice: the registry key where the manager writes the voice
         Connection connection;
 
         ~Engine()
         {
             if (connection != null) connection.Dispose();
-            if (token != IntPtr.Zero) try { Marshal.Release(token); } catch (Exception) { }
+            foreach (IntPtr p in new[] { token, choice })
+                if (p != IntPtr.Zero) try { Marshal.Release(p); } catch (Exception) { }
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
+        delegate int GetString(IntPtr self, string name, out IntPtr value);
+
+        /// <summary>
+        /// The voice to speak with right now. Read before every phrase, so a choice made in the manager works at once.
+        /// Called through the vtable: Speak runs on another thread than SetObjectToken, and a wrapper object would be tied to its own.
+        /// </summary>
+        static string ReadVoice(IntPtr key)
+        {
+            string id = ReadString(key, "VoiceId");
+            return string.IsNullOrEmpty(id) || id.Length > 120 || id.IndexOf(':') < 1 ? null : id;
+        }
+
+        /// <summary>The voice, followed by those for other alphabets when automatic switching is on. See server\languages.js.</summary>
+        static string ReadVoices(IntPtr key)
+        {
+            string all = ReadVoice(key);
+            if (all == null || ReadString(key, "Auto") != "1") return all;
+            foreach (string part in (ReadString(key, "AutoVoices") ?? "").Split('|'))
+                if (part.Length > 0 && Encoding.UTF8.GetByteCount(all + "|" + part) <= 255) all += "|" + part;    // one byte holds the length
+            return all;
+        }
+
+        static string ReadString(IntPtr key, string name)
+        {
+            if (key == IntPtr.Zero) return null;
+            IntPtr slot = Marshal.ReadIntPtr(Marshal.ReadIntPtr(key), 6 * IntPtr.Size), text;    // ISpDataKey::GetStringValue
+            if (((GetString)Marshal.GetDelegateForFunctionPointer(slot, typeof(GetString)))(key, name, out text) < 0) return null;
+            string value = Marshal.PtrToStringUni(text);
+            Marshal.FreeCoTaskMem(text);
+            return value;
         }
 
         public int SetObjectToken(IntPtr value)
@@ -41,17 +74,26 @@ namespace GoogleSapi
             if (value == IntPtr.Zero) return E_POINTER;
             try
             {
-                var key = (ISpDataKey)Marshal.GetObjectForIUnknown(value);
-                IntPtr text;
-                int hr = key.GetStringValue("VoiceId", out text);
+                IntPtr dataKey, attributes;
+                Guid iid = typeof(ISpDataKey).GUID;
+                int hr = Marshal.QueryInterface(value, ref iid, out dataKey);
                 if (hr < 0) return hr;
-                voice = Marshal.PtrToStringUni(text);
-                Marshal.FreeCoTaskMem(text);
-                Marshal.ReleaseComObject(key);
-                if (string.IsNullOrEmpty(voice) || voice.Length > 120 || voice.IndexOf(':') < 1) return E_INVALIDARG;
+                // A token may name its voice itself (the manager's sample does), otherwise the choice is in Attributes.
+                if (ReadVoice(dataKey) == null)
+                {
+                    var key = (ISpDataKey)Marshal.GetObjectForIUnknown(dataKey);
+                    hr = key.OpenKey("Attributes", out attributes);
+                    Marshal.ReleaseComObject(key);
+                    Marshal.Release(dataKey);
+                    if (hr < 0) return hr;
+                    dataKey = attributes;
+                    if (ReadVoice(dataKey) == null) { Marshal.Release(dataKey); return E_INVALIDARG; }
+                }
                 Marshal.AddRef(value);
                 if (token != IntPtr.Zero) Marshal.Release(token);
+                if (choice != IntPtr.Zero) Marshal.Release(choice);
                 token = value;
+                choice = dataKey;
                 // Load the voice now, so the first phrase does not have to wait for it.
                 ThreadPool.QueueUserWorkItem(delegate { Prepare(); });
                 return S_OK;
@@ -69,7 +111,7 @@ namespace GoogleSapi
 
         void Prepare()
         {
-            try { lock (gate) if (Connect(delegate { return false; })) connection.Warm(voice); }
+            try { lock (gate) if (Connect(delegate { return false; })) connection.Warm(ReadVoices(choice)); }
             catch (Exception) { }
         }
 
@@ -251,7 +293,7 @@ namespace GoogleSapi
         public int Speak(uint flags, ref Guid formatId, IntPtr format, IntPtr fragments, ISpTTSEngineSite site)
         {
             if (site == null) return E_POINTER;
-            if (voice == null) return E_UNEXPECTED;
+            if (ReadVoice(choice) == null) return E_UNEXPECTED;
             try
             {
                 using (var output = new Output(site))
@@ -327,7 +369,7 @@ namespace GoogleSapi
             rate = Math.Max(-10, Math.Min(10, rate + part.State.RateAdj));
             string text = part.Text.ToString();
             // SAPI's own scale: +10 is three times faster, 24 pitch steps are one octave.
-            uint seq = connection.Speak(voice, text, (float)Math.Pow(3, rate / 10.0),
+            uint seq = connection.Speak(ReadVoices(choice), text, (float)Math.Pow(3, rate / 10.0),
                 (float)Math.Pow(2, Math.Max(-24, Math.Min(24, part.State.PitchMiddle)) / 24.0));
             int unreported = 0;
             for (;;)

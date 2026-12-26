@@ -43,7 +43,11 @@ namespace GoogleSapi
         /// <summary>Returns null when stop() asks to give up or the process cannot be started.</summary>
         public static Connection Open(string root, Func<bool> stop)
         {
-            string name = "GoogleSapi-" + Process.GetCurrentProcess().SessionId;
+            // Each version and each copy of the program has a process of its own. After an update a program that still
+            // holds the old engine may start the old process again, and the new engine must not end up talking to it.
+            uint copy = 2166136261;
+            foreach (char c in root.ToLowerInvariant()) copy = unchecked((copy ^ c) * 16777619);
+            string name = "GoogleSapi-" + typeof(Connection).Assembly.GetName().Version + "-" + copy.ToString("x8") + "-" + Process.GetCurrentProcess().SessionId;
             bool elevated = IsElevated();
             var clock = Stopwatch.StartNew();
             long nextStart = 0;

@@ -19,7 +19,7 @@ function Out-Memory($voice) {
 }
 $k = $hkcu.CreateSubKey("$cls\InprocServer32")
 $k.SetValue('', 'mscoree.dll'); $k.SetValue('ThreadingModel', 'Both'); $k.SetValue('Class', 'GoogleSapi.Engine')
-$k.SetValue('Assembly', 'GoogleSapiEngine, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null')
+$k.SetValue('Assembly', 'GoogleSapiEngine, Version=1.2.0.0, Culture=neutral, PublicKeyToken=null')
 $k.SetValue('RuntimeVersion', 'v4.0.30319'); $k.SetValue('CodeBase', ([Uri]"$bin\GoogleSapiEngine.dll").AbsoluteUri); $k.Close()
 try {
     "64-bit: $([Environment]::Is64BitProcess)"

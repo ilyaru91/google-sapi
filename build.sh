@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds out/app and out/release. Needs only the C# compiler that ships with Windows, and Python for the archives.
 set -e; cd "$(dirname "$0")"
-VERSION=1.0
+VERSION=1.2
 CSC=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
 mkdir -p out/app/server out/app/licenses out/app/voices out/release
 cp vendor/node/node.exe out/app/; cp -r devdata/engine out/app/
@@ -22,7 +22,6 @@ def pack(target, root, prefix='', skip=()):
             dirs[:] = [x for x in dirs if x not in skip and x != '__pycache__']
             for f in files:
                 p = os.path.join(d, f); z.write(p, prefix + os.path.relpath(p, root))
-pack('out/release/sapi5ByLanguage.nvda-addon', 'addon')
 # Voices are left out: the program downloads them from Google.
 pack(f'out/release/GoogleSapi-{sys.argv[1]}.zip', 'out/app', 'GoogleSapi/', ('voices',))
 P

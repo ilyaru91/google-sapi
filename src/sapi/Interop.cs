@@ -79,5 +79,8 @@ namespace GoogleSapi
         [PreserveSig] int GetData([MarshalAs(UnmanagedType.LPWStr)] string name, ref uint size, IntPtr data);
         [PreserveSig] int SetStringValue([MarshalAs(UnmanagedType.LPWStr)] string name, [MarshalAs(UnmanagedType.LPWStr)] string value);
         [PreserveSig] int GetStringValue([MarshalAs(UnmanagedType.LPWStr)] string name, out IntPtr value);
+        [PreserveSig] int SetDWORD([MarshalAs(UnmanagedType.LPWStr)] string name, uint value);
+        [PreserveSig] int GetDWORD([MarshalAs(UnmanagedType.LPWStr)] string name, out uint value);
+        [PreserveSig] int OpenKey([MarshalAs(UnmanagedType.LPWStr)] string name, out IntPtr key);
     }
 }

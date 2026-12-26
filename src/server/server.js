@@ -2,18 +2,19 @@
 // One background process per Windows session, shared by every program that speaks.
 //   node server.js <pipe> <engineDir> <voicesDir> [idleSeconds]
 // Frames in both directions: u32 length, u8 operation, payload (little endian).
-// Client:  1 WARM voice | 2 SPEAK u32 seq, f32 rate, f32 pitch, u8 n, voice, text | 3 CANCEL | 4 CONSUMED u32 seq, u32 bytes
+// Client:  1 WARM voices | 2 SPEAK u32 seq, f32 rate, f32 pitch, u8 n, voices, text | 3 CANCEL | 4 CONSUMED u32 seq, u32 bytes
 // Server:  1 AUDIO u32 seq, pcm | 2 WORD u32 seq, sample, start, length | 3 DONE u32 seq | 4 ERROR u32 seq, message
 const net = require('net');
 const path = require('path');
 const { Worker } = require('worker_threads');
 const { split } = require('./text.js');
+const { parse, byLanguage } = require('./languages.js');
 
 const [pipe, engine, voices, idle = '600'] = process.argv.slice(2);
 const IDLE_MS = Number(idle) * 1000;
 const MAX_FRAME = 4 * 1024 * 1024;
 const AHEAD_BYTES = 6 * 48000;      // stop preparing once a client has 6 s in hand
-const MAX_ENGINES = 2;              // two languages stay ready at the same time
+const MAX_ENGINES = 3;              // so many languages stay ready at the same time
 
 let nextJob = 1;
 const engines = new Map();          // language package -> Host
@@ -101,7 +102,10 @@ class Client {
     }
   }
   frame(op, b) {
-    if (op === 1) submit(b.toString('utf8'), { warm: true }, () => {}, () => {});
+    if (op === 1) {
+      const { main, readers } = parse(b.toString('utf8'));
+      for (const v of new Set([main, ...readers.map(r => r.voice)].slice(0, MAX_ENGINES))) submit(v, { warm: true }, () => {}, () => {});
+    }
     else if (op === 2) {
       const n = b[12];
       this.speak(b.readUInt32LE(0), b.readFloatLE(4), b.readFloatLE(8), b.toString('utf8', 13, 13 + n), b.toString('utf8', 13 + n));
@@ -121,10 +125,15 @@ class Client {
     if (this.current.job) Atomics.store(this.current.job.flagView, 0, 1);
     this.current = null;
   }
-  speak(seq, rate, pitch, voice, text) {
+  speak(seq, rate, pitch, spec, text) {
     this.cancel();
     if (!(rate > 0) || !(pitch > 0)) throw new Error('bad request');
-    this.current = { seq, rate, pitch, voice, pieces: split(text), next: 0, samples: 0, ahead: 0, job: null };
+    const voices = parse(spec), pieces = [];
+    for (const part of byLanguage(text, voices)) {
+      const list = split(part.text);
+      list.forEach((p, i) => pieces.push({ start: part.start + p.start, text: p.text, voice: part.voice, joined: part.joined && i === list.length - 1 }));
+    }
+    this.current = { seq, rate, pitch, main: voices.main, pieces, next: 0, samples: 0, ahead: 0, job: null };
     this.advance(this.current);
   }
   advance(u) {
@@ -132,7 +141,8 @@ class Client {
     if (u.next >= u.pieces.length) { this.current = null; this.send(3, u.seq); return; }
     const piece = u.pieces[u.next++], base = u.samples;
     const live = () => u === this.current;
-    u.job = submit(u.voice, { text: piece.text, rate: u.rate, pitch: u.pitch }, m => {
+    const before = u.pieces[u.next - 2];
+    u.job = submit(piece.voice, { text: piece.text, rate: u.rate, pitch: u.pitch, trimStart: !!(before && before.joined), trimEnd: piece.joined }, m => {
       if (!live()) return;
       for (const [sample, start, length] of m.marks) {
         const w = Buffer.alloc(12);
@@ -143,6 +153,8 @@ class Client {
     }, (error, samples) => {
       if (!live()) return;
       u.job = null;
+      // A broken or deleted extra voice must not silence the text: the main one reads it.
+      if (error && piece.voice !== u.main && !samples) { piece.voice = u.main; u.next--; this.advance(u); return; }
       if (error) { this.current = null; this.send(4, u.seq, Buffer.from(error, 'utf8')); return; }
       u.samples += samples || 0;
       this.advance(u);

@@ -3,7 +3,7 @@ const net = require('net'), { spawn } = require('child_process'), path = require
 const root = path.resolve(__dirname, '..');
 exports.start = (idle = 600) => {
   const name = 'gsapi-test-' + process.pid + '-' + Math.random().toString(36).slice(2);
-  const p = spawn(process.execPath, [root + '/src/server/server.js', name, root + '/devdata/engine', root + '/devdata/voices', '' + idle],
+  const p = spawn(process.execPath, [root + '/src/server/server.js', name, root + '/devdata/engine', process.env.VOICES || root + '/devdata/voices', '' + idle],
     { stdio: ['ignore', 'inherit', 'inherit'] });
   return { p, name };
 };

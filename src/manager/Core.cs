@@ -6,7 +6,9 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 using Microsoft.Win32;
@@ -19,7 +21,6 @@ namespace GoogleSapi.Manager
         public long Size;
         public bool OnDisk;
         public readonly List<Voice> Voices = new List<Voice>();
-        public int Added { get { return Voices.Count(v => v.Added); } }
         public string Name
         {
             get
@@ -30,8 +31,7 @@ namespace GoogleSapi.Manager
         }
         public override string ToString()
         {
-            string state = Added > 0 ? string.Format("скачан, добавлено голосов {0} из {1}", Added, Voices.Count)
-                : OnDisk ? "скачан, голоса не добавлены" : "не скачан, голосов " + Voices.Count;
+            string state = (OnDisk ? "скачан" : "не скачан") + ", голосов " + Voices.Count;
             return string.Format("{0}, {1:0.0} МБ, {2}", Name, Size / 1048576.0, state);
         }
     }
@@ -41,8 +41,7 @@ namespace GoogleSapi.Manager
         public string Id, Name, Language, Gender;
         public int Lcid;
         public Package Package;
-        public bool Added;
-        public override string ToString() { return Name + (Added ? ", добавлен" : ""); }
+        public override string ToString() { return Name; }
     }
 
     sealed class Catalog
@@ -72,7 +71,7 @@ namespace GoogleSapi.Manager
                     string speaker = Text(s, "speaker");
                     if (!Regex.IsMatch(speaker, "^[A-Za-z0-9_-]+$")) continue;
                     var voice = new Voice { Id = id + ":" + speaker, Package = package, Language = language, Lcid = lcid, Gender = Text(s, "gender"),
-                        Name = Text(s, "name").Replace("Chrome OS", "Google") + ", " + language };
+                        Name = Text(s, "name").Replace("Chrome OS", "Google") };
                     Voices.Add(voice);
                     package.Voices.Add(voice);
                 }
@@ -90,14 +89,6 @@ namespace GoogleSapi.Manager
         {
             try { int id = new CultureInfo(language).LCID; return id == 0x1000 || id == 0x7F ? 0 : id; }
             catch (CultureNotFoundException) { return 0; }
-        }
-
-        /// <summary>A package id stands for all its voices, "package:speaker" for one of them.</summary>
-        public List<Voice> Select(string id)
-        {
-            var found = Voices.Where(v => v.Id == id || v.Package.Id == id).ToList();
-            if (found.Count == 0) throw new InvalidDataException("Такого голоса нет в каталоге.");
-            return found;
         }
 
         /// <summary>The package and those that cannot work without it.</summary>
@@ -123,7 +114,10 @@ namespace GoogleSapi.Manager
         const string ClassKey = @"SOFTWARE\Classes\CLSID\" + Clsid;
         const string TokensKey = @"SOFTWARE\Microsoft\Speech\Voices\Tokens";
         const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\GoogleSapi";
-        const string Prefix = "GoogleSapi_";
+        const string TokenKey = TokensKey + @"\GoogleSapi", AttributesKey = TokenKey + @"\Attributes";
+        const string OldPrefix = "GoogleSapi_";                  // version 1.0 had a token for every voice
+        const string SampleKey = @"Software\GoogleSapi\Sample";
+        public const string VoiceName = "Google TTS";
         static RegistryHive Hive = RegistryHive.LocalMachine;     // tests point this at the current user
         static readonly RegistryView[] Views = { RegistryView.Registry64, RegistryView.Registry32 };
 
@@ -137,9 +131,6 @@ namespace GoogleSapi.Manager
         public static bool IsInstalled { get { return File.Exists(Path.Combine(Installed, "GoogleSapi.exe")); } }
 
         static RegistryKey Machine(RegistryView view) { return RegistryKey.OpenBaseKey(Hive, view); }
-        static string TokenName(string voiceId) { return Prefix + voiceId.Replace(':', '_'); }
-        public static string TokenId(Voice v) { return @"HKEY_LOCAL_MACHINE\" + TokensKey + "\\" + TokenName(v.Id); }
-
         static string VoiceFile(string root, Package p) { return Path.Combine(root, p.Id + ".zvoice"); }
 
         public static Catalog Load(string root)
@@ -151,13 +142,44 @@ namespace GoogleSapi.Manager
 
         public static void Refresh(Catalog c)
         {
-            var found = Views.Select(view =>
+            Func<Package, bool> here = p => File.Exists(VoiceFile(Path.Combine(Installed, "voices"), p));
+            foreach (var p in c.Packages.Values) p.OnDisk = c.Chain(p).All(here);
+        }
+
+        /// <summary>The voice every program now speaks with, or null.</summary>
+        public static Voice Selected(Catalog c)
+        {
+            using (var hive = Machine(RegistryView.Registry64)) using (var key = hive.OpenSubKey(AttributesKey))
             {
-                using (var hive = Machine(view)) using (var key = hive.OpenSubKey(TokensKey))
-                    return new HashSet<string>(key == null ? new string[0] : key.GetSubKeyNames(), StringComparer.OrdinalIgnoreCase);
-            }).ToArray();
-            foreach (var v in c.Voices) v.Added = found.All(set => set.Contains(TokenName(v.Id)));
-            foreach (var p in c.Packages.Values) p.OnDisk = File.Exists(VoiceFile(Path.Combine(Installed, "voices"), p));
+                string id = key == null ? null : key.GetValue("VoiceId") as string;
+                return c.Voices.FirstOrDefault(v => v.Id == id);
+            }
+        }
+
+        public static Switching ReadSwitching(Catalog c)
+        {
+            using (var hive = Machine(RegistryView.Registry64)) using (var key = hive.OpenSubKey(AttributesKey)) return Switching.Read(key, c);
+        }
+
+        public static void Select(Catalog c, Voice v)
+        {
+            var s = ReadSwitching(c);
+            s.SetMain(Selected(c), v);
+            Save(v, s);
+        }
+
+        /// <summary>Works without administrator rights: Install lets users write to this one key.</summary>
+        public static void Save(Voice v, Switching s)
+        {
+            foreach (var view in Views)
+                using (var hive = Machine(view))
+                using (var key = hive.OpenSubKey(AttributesKey, RegistryKeyPermissionCheck.ReadWriteSubTree, RegistryRights.QueryValues | RegistryRights.SetValue))
+                {
+                    if (key == null) throw new InvalidOperationException("Голос Google TTS не найден в системе. Запустите установку ещё раз.");
+                    key.SetValue("VoiceId", v.Id);
+                    key.SetValue("Gender", v.Gender == "male" ? "Male" : "Female");
+                    s.Write(key, v);
+                }
         }
 
         // ---------------------------------------------------------------- ordinary rights
@@ -232,23 +254,27 @@ namespace GoogleSapi.Manager
             finally { File.Delete(part); }
         }
 
-        /// <summary>Speaks through SAPI into memory. Null: there is sound. Otherwise the reason there is none.</summary>
-        public static string Check(Voice v)
+        /// <summary>Speaks with any downloaded voice without choosing it. Silent: into memory, to see that there is sound.</summary>
+        public static void Sample(Voice v, string text, bool silent)
         {
-            try
+            using (var key = Registry.CurrentUser.CreateSubKey(SampleKey))
             {
-                dynamic token = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpObjectToken"));
-                token.SetId(TokenId(v), "", false);
-                dynamic voice = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpVoice"));
-                dynamic memory = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpMemoryStream"));
-                voice.Voice = token;
-                memory.Format.Type = 26;
-                voice.AudioOutputStream = memory;
-                voice.Speak("1", 0);
-                foreach (byte b in (byte[])memory.GetData()) if (b != 0) return null;
-                return "нет звука";
+                key.SetValue("", v.Name);
+                key.SetValue("CLSID", Clsid);
+                key.SetValue("VoiceId", v.Id);
+                using (var a = key.CreateSubKey("Attributes")) a.SetValue("Language", v.Lcid.ToString("x"));
             }
-            catch (Exception e) { return e.Message; }
+            dynamic token = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpObjectToken"));
+            token.SetId(@"HKEY_CURRENT_USER\" + SampleKey, "", false);
+            dynamic voice = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpVoice"));
+            voice.Voice = token;
+            if (!silent) { voice.Speak(text, 0); return; }
+            dynamic memory = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpMemoryStream"));
+            memory.Format.Type = 26;
+            voice.AudioOutputStream = memory;
+            voice.Speak(text, 0);
+            foreach (byte b in (byte[])memory.GetData()) if (b != 0) return;
+            throw new InvalidOperationException("голос не издал ни звука");
         }
 
         /// <summary>Runs a copy of this program with administrator rights. False: the user said no.</summary>
@@ -277,10 +303,10 @@ namespace GoogleSapi.Manager
         {
             RequireInstalled();
             var c = new Catalog(Path.Combine(Installed, @"engine\voices.json"));
-            var chosen = c.Select(id);
+            var package = c.Packages[id];
             string voices = Path.Combine(Installed, "voices");
             Directory.CreateDirectory(voices);
-            foreach (var p in c.Chain(chosen[0].Package))
+            foreach (var p in c.Chain(package))
             {
                 string target = VoiceFile(voices, p);
                 if (Matches(target, p)) continue;
@@ -295,46 +321,63 @@ namespace GoogleSapi.Manager
                 }
                 finally { File.Delete(temporary); }
             }
-            foreach (var v in chosen) Register(v);
+            Refresh(c);
+            EnsureToken(c);
         }
 
-        static void Register(Voice v)
+        /// <summary>One voice for all programs. Appears together with the first package and always names a voice that exists.</summary>
+        static void EnsureToken(Catalog c)
         {
+            var now = Selected(c);
+            if (now == null || !now.Package.OnDisk) now = Another(c, now);
             foreach (var view in Views)
-                using (var hive = Machine(view)) using (var key = hive.CreateSubKey(TokensKey + "\\" + TokenName(v.Id)))
+                using (var hive = Machine(view))
                 {
-                    key.SetValue("", v.Name);
-                    key.SetValue("CLSID", Clsid);
-                    key.SetValue("VoiceId", v.Id);
-                    using (var a = key.CreateSubKey("Attributes"))
+                    using (var tokens = hive.CreateSubKey(TokensKey))
+                        foreach (string old in tokens.GetSubKeyNames().Where(n => n.StartsWith(OldPrefix, StringComparison.OrdinalIgnoreCase)))
+                            tokens.DeleteSubKeyTree(old, false);
+                    if (now == null) { hive.DeleteSubKeyTree(TokenKey, false); continue; }
+                    using (var key = hive.CreateSubKey(TokenKey)) using (var a = key.CreateSubKey("Attributes"))
                     {
-                        a.SetValue("Name", v.Name);
-                        a.SetValue("Language", v.Lcid.ToString("x"));
-                        a.SetValue("Gender", v.Gender == "male" ? "Male" : "Female");
+                        key.SetValue("", VoiceName);
+                        key.SetValue("CLSID", Clsid);
+                        a.SetValue("Name", VoiceName);
                         a.SetValue("Age", "Adult");
                         a.SetValue("Vendor", "Google");
+                        // Only the choice of voice is open to users. The key above, which says what code to load, is not.
+                        var rights = a.GetAccessControl();
+                        rights.AddAccessRule(new RegistryAccessRule(new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+                            RegistryRights.ReadKey | RegistryRights.SetValue, AccessControlType.Allow));
+                        a.SetAccessControl(rights);
                     }
                 }
+            if (now == null) return;
+            var switching = ReadSwitching(c);
+            switching.SetMain(null, now);
+            switching.Repair(c);
+            Save(now, switching);
         }
 
-        /// <summary>One voice, or a whole package together with the packages built on top of it.</summary>
+        /// <summary>A downloaded voice, if possible of the same language, or else of the language of Windows.</summary>
+        static Voice Another(Catalog c, Voice instead)
+        {
+            string own = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName + "-";
+            return c.Voices.Where(v => v.Package.OnDisk)
+                .OrderByDescending(v => instead != null && v.Language == instead.Language)
+                .ThenByDescending(v => v.Language.StartsWith(own))
+                .ThenByDescending(v => v.Package.Id.EndsWith("-seanet"))
+                .FirstOrDefault();
+        }
+
+        /// <summary>The package together with the packages built on top of it.</summary>
         public static void Remove(string id)
         {
             RequireInstalled();
-            var c = new Catalog(Path.Combine(Installed, @"engine\voices.json"));
-            var chosen = c.Select(id);
-            var gone = new List<Package>();
-            if (chosen[0].Id != id)
-            {
-                gone = c.WithDependents(chosen[0].Package);
-                chosen = gone.SelectMany(p => p.Voices).ToList();
-            }
-            foreach (var v in chosen) foreach (var view in Views)
-                using (var hive = Machine(view)) hive.DeleteSubKeyTree(TokensKey + "\\" + TokenName(v.Id), false);
-            Refresh(c);
-            var needed = new HashSet<Package>(c.Voices.Where(x => x.Added).SelectMany(x => c.Chain(x.Package)));
-            foreach (var p in gone.Concat(chosen.SelectMany(v => c.Chain(v.Package))).Distinct())
-                if (!needed.Contains(p)) File.Delete(VoiceFile(Path.Combine(Installed, "voices"), p));
+            var c = Load(Installed);
+            foreach (var p in c.WithDependents(c.Packages[id])) p.OnDisk = false;
+            // Choose another voice first: a screen reader must never be left with a voice that is gone.
+            EnsureToken(c);
+            foreach (var p in c.WithDependents(c.Packages[id])) File.Delete(VoiceFile(Path.Combine(Installed, "voices"), p));
         }
 
         static void RequireInstalled()
@@ -372,18 +415,14 @@ namespace GoogleSapi.Manager
             {
                 string exe = Path.Combine(Installed, "GoogleSapi.exe");
                 key.SetValue("DisplayName", Title);
-                key.SetValue("DisplayVersion", "1.0");
+                key.SetValue("DisplayVersion", "1.2");
                 key.SetValue("DisplayIcon", exe);
                 key.SetValue("InstallLocation", Installed);
                 key.SetValue("UninstallString", "\"" + exe + "\" --uninstall");
                 key.SetValue("NoModify", 1);
                 key.SetValue("NoRepair", 1);
             }
-            // Packages that came with the program are useless until their voices are registered.
-            var c = Load(Installed);
-            var used = new HashSet<Package>(c.Voices.Where(v => v.Added).SelectMany(v => c.Chain(v.Package)));
-            foreach (var p in c.Packages.Values.Where(p => p.OnDisk && !used.Contains(p)).ToList())
-                if (c.Chain(p).All(x => x.OnDisk)) p.Voices.ForEach(Register);
+            EnsureToken(Load(Installed));
             CreateShortcut(Shortcut, Path.Combine(Installed, "GoogleSapi.exe"), Installed);
         }
 
@@ -434,11 +473,12 @@ namespace GoogleSapi.Manager
                 {
                     using (var tokens = hive.OpenSubKey(TokensKey, true))
                         if (tokens != null)
-                            foreach (string name in tokens.GetSubKeyNames().Where(n => n.StartsWith(Prefix, StringComparison.OrdinalIgnoreCase)))
+                            foreach (string name in tokens.GetSubKeyNames().Where(n => n == "GoogleSapi" || n.StartsWith(OldPrefix, StringComparison.OrdinalIgnoreCase)))
                                 tokens.DeleteSubKeyTree(name, false);
                     hive.DeleteSubKeyTree(ClassKey, false);
                 }
             using (var hive = Machine(RegistryView.Registry64)) hive.DeleteSubKeyTree(UninstallKey, false);
+            Registry.CurrentUser.DeleteSubKeyTree(@"Software\GoogleSapi", false);
             File.Delete(Shortcut);
             StopServer();
             foreach (string folder in new[] { "server", "engine", "voices", "licenses" })

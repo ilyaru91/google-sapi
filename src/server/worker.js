@@ -32,10 +32,39 @@ class Shaper {
   }
 }
 
+// Where two voices share one phrase, the engine's silence at the edges would sound like a full stop.
+class Trimmer {
+  constructor(start, end) { this.leading = start; this.end = end; this.cut = 0; this.held = []; }
+  run(x) {
+    let from = 0, to = x.length;
+    if (this.leading) {
+      while (from < to && Math.abs(x[from]) < QUIET) from++;
+      this.cut += from;
+      if (from === to) return x.subarray(0, 0);
+      this.leading = false;
+    }
+    if (!this.end) return x.subarray(from);
+    while (to > from && Math.abs(x[to - 1]) < QUIET) to--;
+    const tail = x.slice(to);
+    if (to === from) { this.held.push(tail); return x.subarray(0, 0); }
+    const out = join([...this.held, x.subarray(from, to)]);
+    this.held = [tail];
+    return out;
+  }
+  finish() { return join(this.held).subarray(0, KEEP); }
+}
+const QUIET = 150, KEEP = SAMPLE_RATE * 0.05;
+function join(list) {
+  const out = new Int16Array(list.reduce((n, a) => n + a.length, 0));
+  let at = 0;
+  for (const a of list) { out.set(a, at); at += a.length; }
+  return out;
+}
+
 function speak(job) {
   const natural = job.voice.includes('-seanet:');
   const shift = natural ? job.pitch : 1;
-  const shaper = new Shaper(shift);
+  const shaper = new Shaper(shift), trimmer = new Trimmer(job.trimStart, job.trimEnd);
   const cancelled = new Int32Array(job.flag);
   let produced = 0;
   // Engine word positions count code points; callers need UTF-16 units.
@@ -46,21 +75,28 @@ function speak(job) {
   if (Atomics.load(cancelled, 0)) return 0;
   for (const { pcm, words } of engine.speak(job.voice, job.text, rate, natural ? 1 : job.pitch)) {
     if (Atomics.load(cancelled, 0)) return produced;
-    const marks = words.map(w => {
-      const start = at16(w.index);
-      return [Math.round(w.at * SAMPLE_RATE / shift), start, at16(w.index + w.length) - start];
-    });
     let data = null;
     if (pcm && pcm.length) {
       // Int16Array needs even alignment.
-      const samples = shaper.run(pcm.byteOffset & 1 ? Buffer.from(new Uint8Array(pcm).buffer) : pcm);
-      produced += samples.length;
-      data = new Uint8Array(samples.byteLength);
-      data.set(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength));
+      data = pack(trimmer.run(shaper.run(pcm.byteOffset & 1 ? Buffer.from(new Uint8Array(pcm).buffer) : pcm)));
     }
+    const marks = words.map(w => {
+      const start = at16(w.index);
+      return [Math.max(0, Math.round(w.at * SAMPLE_RATE / shift) - trimmer.cut), start, at16(w.index + w.length) - start];
+    });
     if (data || marks.length) parentPort.postMessage({ id: job.id, pcm: data, marks }, data ? [data.buffer] : []);
   }
+  const rest = pack(trimmer.finish());
+  if (rest) parentPort.postMessage({ id: job.id, pcm: rest, marks: [] }, [rest.buffer]);
   return produced;
+
+  function pack(samples) {
+    if (!samples.length) return null;
+    produced += samples.length;
+    const data = new Uint8Array(samples.byteLength);
+    data.set(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength));
+    return data;
+  }
 }
 
 parentPort.on('message', async job => {

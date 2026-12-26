@@ -9,42 +9,56 @@ function Call($n, [object[]]$a) { try { $core.GetMethod($n, $any).Invoke($null, 
 Put Installed $inst; Put Here $app; Put Staging "$Temp\staging"; $lnk = Join-Path $Temp (Split-Path $core.GetField('Shortcut', $any).GetValue($null) -Leaf); "shortcut name: $(Split-Path $lnk -Leaf)"; Put Shortcut $lnk; Put Hive ([Microsoft.Win32.RegistryHive]::CurrentUser)
 $tok = 'HKCU:\Software\Microsoft\Speech\Voices\Tokens'; $un = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GoogleSapi'
 $cls = 'HKCU:\Software\Classes\CLSID\{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}'
-function State($what) { $t = @(Get-ChildItem $tok -EA SilentlyContinue | Where-Object PSChildName -like 'GoogleSapi_*').Count; "${what}: voices $t, files: $((Get-ChildItem "$inst\voices" -EA SilentlyContinue).Name -join ' ')" }
+$hk = [Microsoft.Win32.Registry]::CurrentUser
+function State($what) { $names = @(Get-ChildItem $tok -EA SilentlyContinue | Where-Object PSChildName -like 'GoogleSapi*' | ForEach-Object { "$($_.PSChildName)='$($_.GetValue(''))'" }) -join ' '
+    $a = $hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'); "${what}: [$names] $(if ($a) { $a.GetValue('VoiceId') + ' lang ' + $a.GetValue('Language') + ' ' + $a.GetValue('Gender') }) files: $((Get-ChildItem "$inst\voices" -EA SilentlyContinue).BaseName -join ' ')" }
 $noDownload = [Action[int]] { param($p) throw 'must not download' }
-function Speak($id) {
-    $t = New-Object -ComObject SAPI.SpObjectToken; $t.SetId("HKEY_CURRENT_USER\Software\Microsoft\Speech\Voices\Tokens\GoogleSapi_$($id -replace ':','_')", '', $false)
-    $v = New-Object -ComObject SAPI.SpVoice; $v.Voice = $t; $m = New-Object -ComObject SAPI.SpMemoryStream; $m.Format.Type = 26; $v.AudioOutputStream = $m
-    [void]$v.Speak('Кнопка', 0); "speaks as '$($t.GetDescription())': $($m.GetData().Length) bytes"
-}
 try {
+    foreach ($o in 'GoogleSapi_a', 'GoogleSapi_b') { New-Item "$tok\$o\Attributes" -Force | Out-Null }   # left by version 1.0
     Call Install; "installed: exe $(Test-Path "$inst\GoogleSapi.exe"), class $(Test-Path $cls), uninstall entry $(Test-Path $un), shortcut $(Test-Path $lnk)"
     $dir = (New-Object -ComObject Shell.Application).NameSpace($Temp); $l = $dir.ParseName((Split-Path $lnk -Leaf)).GetLink; "shortcut opens: $($l.Path), folder $($l.WorkingDirectory), correct $($l.Path -eq "$inst\GoogleSapi.exe")"
-    Put Here $inst; State 'after install'
-    New-Item -ItemType Directory -Force "$Temp\staging" | Out-Null
-    foreach ($ps in 'System32', 'SysWOW64') { & "$env:windir\$ps\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "$PSScriptRoot\like-nvda.ps1" }
+    Put Here $inst; State 'after install over 1.0'
+    foreach ($k in 'GoogleSapi', 'GoogleSapi\Attributes') { $rk = $hk.OpenSubKey("Software\Microsoft\Speech\Voices\Tokens\$k"); $r = $rk.GetAccessControl().GetAccessRules($true, $false, [Security.Principal.SecurityIdentifier]) | Where-Object IdentityReference -eq 'S-1-5-32-545'; "  rights of ordinary users on ${k}: $($r.RegistryRights)" }
     $cat = Call Load @($inst); $pk = $cat.GetType().GetField('Packages', $any).GetValue($cat); $N = 'ru-ru-x-multi-seanet'; $B = 'ru-ru-x-multi'; $H = 'he-il-x-multi'
-    Call Remove @($B); State 'delete Russian base package (takes Natural with it)'
-    Call Fetch @($cat, $pk[$N], $noDownload); Call Add @($N, "$Temp\staging"); State 'add whole Natural package'
-    Speak "${N}:dfc"
-    Call Remove @("${N}:dfc"); State 'remove one voice'
-    Call Remove @($N); State 'delete Natural package'
-    Call Fetch @($cat, $pk[$N], $noDownload); Call Add @("${N}:dfc", "$Temp\staging"); Call Add @($B, "$Temp\staging"); State 'one Natural voice + base package'
-    Call Refresh @(,$cat)
+    $byId = @{}; foreach ($x in $cat.GetType().GetField('Voices', $any).GetValue($cat)) { $byId[$x.GetType().GetField('Id').GetValue($x)] = $x.PSObject.BaseObject }
+    Call Select @($cat, $byId["${N}:dfc"]); State 'chosen Russian'
+    $jobs = foreach ($ps in 'System32', 'SysWOW64') { Start-Process "$env:windir\$ps\WindowsPowerShell\v1.0\powershell.exe" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Temp\$ps.txt" -RedirectStandardError "$Temp\$ps.err" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\like-nvda.ps1`" -Go `"$Temp\go`" -Ready `"$Temp\$ps.ready`"" }
+    $end = (Get-Date).AddSeconds(40); while (-not ((Test-Path "$Temp\System32.ready") -and (Test-Path "$Temp\SysWOW64.ready")) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50 }
+    Call Select @($cat, $byId['he-il-x-multi:hea']); State 'chosen Hebrew'; New-Item "$Temp\go" -ItemType File | Out-Null
+    $jobs | ForEach-Object { [void]$_.WaitForExit(20000) }; foreach ($ps in 'System32', 'SysWOW64') { Get-Content "$Temp\$ps.txt", "$Temp\$ps.err" -Encoding UTF8 }
+    Call Sample @($byId["${B}:dfc"], '1', $true); 'silent sample of a voice that is not chosen: ok'
     $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat), $null)
     $w.StartPosition = 'Manual'; $w.Location = New-Object Drawing.Point -30000, -30000; $w.ShowInTaskbar = $false; $w.Show()
     function G($n) { $w.GetType().GetField($n, $any).GetValue($w) }
-    $s = G search; $l = G packages; $vl = G voices
-    "all packages: $($l.Items.Count), selected '$($l.SelectedItem)'"
-    foreach ($q in 'иврит', 'he-IL', 'русский', 'en-US', 'zzzz') { $s.Text = $q; "search '$q':"; foreach ($i in $l.Items) { "   $i" }; "   buttons: " + (('get', 'drop', 'play', 'add', 'remove' | Where-Object { (G $_).Enabled }) -join ' ') + ", voices $($vl.Items.Count)" }
-    $s.Text = ''; (G onlyLocal).Checked = $true; "only downloaded: $($l.Items.Count)"; (G onlyLocal).Checked = $false
-    $c = $s; $seen = @(); while ($c) { if ($c.CanSelect -and $c.TabStop) { $seen += "$($c.GetType().Name):$($c.AccessibilityObject.Name)" }; $c = $w.GetNextControl($c, $true) }; 'Tab: ' + ($seen -join ' > ')
+    $l = G language; $vo = G voice; $s = G search; $pl = G packages; "status: $((G status).Text)"
+    "languages: $($l.Items -join ' | '); selected '$($l.SelectedItem)' / '$($vo.SelectedItem)'"
+    foreach ($i in 0..($l.Items.Count - 1)) { $l.SelectedIndex = $i; "  $($l.SelectedItem): $($vo.Items.Count) voices, first '$($vo.SelectedItem)', use $((G use).Enabled)" }
+    (G use).PerformClick(); $end = (Get-Date).AddSeconds(15); while ((G busy) -and (Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }; "after the button: $((G status).Text)"; State 'button'
+    # Application.Run keeps this context for the whole life of the real window, DoEvents drops it every time.
+    function Click($n) { $script:lost = [Threading.SynchronizationContext]::Current -isnot [Windows.Forms.WindowsFormsSynchronizationContext]
+        [Threading.SynchronizationContext]::SetSynchronizationContext((New-Object Windows.Forms.WindowsFormsSynchronizationContext)); (G $n).PerformClick(); Pump; if (G busy) { throw "window is stuck after $n" } }
+    function Pump { $end = (Get-Date).AddSeconds(15); while ((G busy) -and (Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 } }
+    function Auto($what) { $a = $hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'); "${what}: '$((G status).Text)' | auto $($a.GetValue('Auto')) lang $($a.GetValue('Language')) $($a.GetValue('AutoVoices'))"; foreach ($i in (G readers).Items) { "     $i" } }
+    $solo = Start-Process "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Temp\off.txt" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\mixed.ps1`""; [void]$solo.WaitForExit(20000); "switching off: $(Get-Content "$Temp\off.txt" -Encoding UTF8)"
+    (G auto).Checked = $true; Auto 'switching on'
+    $jobs = foreach ($ps in 'System32', 'SysWOW64') { Start-Process "$env:windir\$ps\WindowsPowerShell\v1.0\powershell.exe" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Temp\$ps.txt" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\mixed.ps1`"" }
+    $jobs | ForEach-Object { [void]$_.WaitForExit(20000) }; foreach ($ps in 'System32', 'SysWOW64') { "switching on, ${ps}: $(Get-Content "$Temp\$ps.txt" -Encoding UTF8)" }
+    $l.SelectedIndex = 0; $vo.SelectedIndex = 3; Click assign; "context was lost by the test: $lost"; Auto 'another Hebrew voice'
+    Click use; Auto 'Hebrew becomes the main voice'
+    (G readers).SelectedIndex = 0; "main can be removed: $((G dismiss).Enabled)"; (G readers).SelectedIndex = 1; Click dismiss; Auto 'Russian removed'
+    $l.SelectedIndex = 1; Click assign; (G auto).Checked = $false; Auto 'off'; (G auto).Checked = $true; Auto 'on again'
+    foreach ($q in 'иврит', 'русский', 'en-US', 'zzzz') { $s.Text = $q; "search '$q': $($pl.Items.Count), '$($pl.SelectedItem)', download $((G get).Enabled), delete $((G drop).Enabled)" }; $s.Text = ''
+    (G onlyLocal).Checked = $true; "only downloaded: $($pl.Items.Count)"; (G onlyLocal).Checked = $false; $pl.SelectedIndex = 0
+    $c = $l; $seen = @(); while ($c) { if ($c.CanSelect -and $c.TabStop) { $seen += "$($c.GetType().Name):$($c.AccessibilityObject.Name)" }; $c = $w.GetNextControl($c, $true) }; 'Tab: ' + ($seen -join ' > ')
     $w.Dispose()
-    Call Remove @($B); State 'delete base package (Natural voice depends on it)'
-    foreach ($bad in 'nope', '..\x:y') { try { Call Remove @($bad); "BAD accepted $bad" } catch { "refused '$bad': $($_.Exception.Message)" } }
-    Call Uninstall; "uninstalled: class $(Test-Path $cls), entry $(Test-Path $un), shortcut $(Test-Path $lnk)"; State 'after uninstall'
-    "left until restart: $((Get-ChildItem $inst -Recurse -EA SilentlyContinue).Name -join ' ')"
-    Put Here $app; Call Install; Put Here $inst; State 'reinstalled at once'; Call Remove @('he-il-x-multi'); Put Here $app; Call Install; Put Here $inst; State 'update after deleting Hebrew'; Call Uninstall; State 'uninstalled again'
+    Call Select @($cat, $byId["${N}:dfc"]); Call Remove @($N); State 'deleted the package in use, same language is left'
+    Call Remove @($B); State 'deleted the last Russian package'; "  auto voices left: $($hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes').GetValue('AutoVoices'))"
+    Put Here $app; Call Install; Put Here $inst; State 'update keeps the choice and deleted packages'
+    Call Remove @($H); State 'deleted everything'
+    Call Fetch @($cat, $pk[$N], $noDownload); Call Add @($N, "$Temp\staging"); State 'downloaded one package'
+    try { Call Remove @('..\x'); 'BAD' } catch { "refused bad name: $($_.Exception.Message)" }
+    Call Uninstall; "uninstalled: class $(Test-Path $cls), entry $(Test-Path $un), shortcut $(Test-Path $lnk), user key $(Test-Path HKCU:\Software\GoogleSapi)"; State 'after uninstall'
 } finally {
-    foreach ($k in $cls, $un) { if (Test-Path $k) { Remove-Item -Recurse -Force $k } }
-    Get-ChildItem $tok -EA SilentlyContinue | Where-Object PSChildName -like 'GoogleSapi_*' | Remove-Item -Recurse -Force
+    foreach ($k in $cls, $un, 'HKCU:\Software\GoogleSapi') { if (Test-Path $k) { Remove-Item -Recurse -Force $k } }
+    Get-ChildItem $tok -EA SilentlyContinue | Where-Object PSChildName -like 'GoogleSapi*' | Remove-Item -Recurse -Force
 }

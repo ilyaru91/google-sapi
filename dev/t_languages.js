@@ -1,0 +1,42 @@
+// Text division, then real speech in three languages. usage: node t_languages.js [folder with Russian, Hebrew and English voices]
+const assert = require('assert'), { parse, byLanguage } = require('../src/server/languages.js');
+const R = 'ru-ru-x-multi-seanet:dfc', H = 'he-il-x-multi-seanet:hea', E = 'en-au-x-multi-seanet:afh', all = `${R}|Cyrl=${R}|Hebr=${H}|Latn=${E}`;
+const show = (t, spec = all) => { const p = byLanguage(t, parse(spec)); assert.equal(p.map(x => x.text).join(''), t); for (const x of p) assert.equal(t.substr(x.start, x.text.length), x.text); return p.map(x => x.voice[0] + (x.joined ? '+' : '') + ':' + x.text.trim()).join(' / '); };
+const cases = [
+  ['Привет, мир 2024.', 'r:Привет, мир 2024.'],
+  ['Открой файл README и нажми OK.', 'r+:Открой файл / e+:README / r+:и нажми / e:OK.'],
+  ['Windows 11 установлена', 'e+:Windows 11 / r:установлена'],
+  ['12 «Hello»', 'e:12 «Hello»'],
+  ['Слово שָׁלוֹם значит «мир», hello.', 'r+:Слово / h+:שָׁלוֹם / r:значит «мир», / e:hello.'],
+  ['PDF-файл', 'e+:PDF- / r:файл'],
+  ['Cтол', 'r:Cтол'],                                  // the first letter is Latin
+  ['123, 45!', 'r:123, 45!'], ['', 'r:'], ['Ωmega αβγ', 'e+:Ωmega / r:αβγ'],
+];
+for (const [t, want] of cases) assert.equal(show(t), want);
+assert.equal(show('Привет hello', R), 'r:Привет hello');                             // switched off
+assert.equal(show('שלום Привет', `${H}|Cyrl=${R}|Hebr=x:y|Nope=${E}|=|`), 'x+:שלום / r:Привет');
+const J = 'j:a', Z = 'z:a';
+assert.equal(show('漢字かな', `${R}|Jpan=${J}|Hani=${Z}`), 'j:漢字かな');
+let t0 = performance.now(); byLanguage('Привет hello שלום '.repeat(20000), parse(all)); console.log('division ok; 360 000 characters in', performance.now() - t0 | 0, 'ms');
+if (!process.argv[2]) process.exit();
+process.env.VOICES = process.argv[2];
+const { start, connect } = require('./client.js'), { execFileSync } = require('child_process');
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const quiet = r => { const b = Buffer.concat(r.pcm); let run = 0, worst = 0, begun = false; for (let i = 0; i + 1 < b.length; i += 2) { if (Math.abs(b.readInt16LE(i)) < 150) run++; else { if (begun) worst = Math.max(worst, run); begun = true; run = 0; } } return worst / 24 | 0; };
+(async () => {
+  const { p, name } = start(60), c = await connect(name);
+  const mem = l => console.log('memory MB', l, execFileSync('powershell', ['-NoProfile', '-c', `[int]((Get-Process -Id ${p.pid}).WorkingSet64/1MB)`]).toString().trim());
+  await c.speak(R, 'раз'); mem('one language'); let t = performance.now(); c.warm(all); await wait(100);
+  await c.speak(E, 'one'); await c.speak(H, 'שלום'); console.log('two more languages loaded in', performance.now() - t | 0, 'ms'); mem('three languages');
+  const text = 'Открой файл README и слово שלום тоже.';
+  let r = await c.speak(all, text); assert(!r.error);
+  console.log('mixed phrase: first sound', r.first | 0, 'ms, length', r.bytes / 48 | 0, 'ms, longest silence inside', quiet(r), 'ms');
+  console.log('words:', r.words.map(w => text.substr(w[1], w[2])).filter(w => /\p{L}/u.test(w)).join('|'));
+  assert(r.words.every((w, i) => !i || w[0] >= r.words[i - 1][0]), 'word times go forward'); assert(r.words.at(-1)[0] * 2 < r.bytes);
+  let bad = 0; const ref = r.bytes, lat = [];
+  for (let i = 0; i < 60; i++) { await c.speak(all, text, { cancelAfter: 1 + i * 1500 }); const q = await c.speak(all, i % 2 ? 'OK' : 'שלום'); lat.push(q.first | 0); if (q.error || !q.bytes) bad++; }
+  r = await c.speak(all, text); console.log('60 interruptions: wrong', bad, '| same phrase afterwards', r.bytes === ref, '| first sound after them, worst', Math.max(...lat), 'ms');
+  const broken = `${R}|Cyrl=${R}|Latn=en-us-x-multi:none`; r = await c.speak(broken, 'Слово hello конец'); console.log('extra voice missing: error', r.error, ', words', r.words.length, ', sound', r.bytes / 48 | 0, 'ms');
+  assert(!r.error && r.bytes > 48000);
+  p.kill(); console.log('ok'); process.exit();
+})();
