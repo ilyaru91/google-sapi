@@ -1,7 +1,7 @@
-**English**: any voice can now read numbers and signs. Choose a language and a voice and check "Read numbers and signs with this voice". It works while automatic switching is on. Uncheck it to give them back to the main voice. To update, press "Check for updates" in the manager.
+**English**: every voice now has its own rate. Choose a voice and move the slider under it: 50 is normal, 100 is three times faster, 0 is three times slower. It is combined with the rate set in NVDA. To update, press "Check for updates" in the manager, then restart NVDA: until then the rate of the main voice does not change.
 
-**Русский**: числа и знаки теперь может читать любой голос. Выберите язык и голос и отметьте «Читать числа и знаки этим голосом». Это действует при включённом автопереключении. Снимите флажок, и их снова будет читать основной голос. Чтобы обновить, нажмите в менеджере «Проверить обновления».
+**Русский**: у каждого голоса теперь своя скорость. Выберите голос и двигайте ползунок под ним: 50 обычная, 100 втрое быстрее, 0 втрое медленнее. Она сочетается со скоростью, заданной в NVDA. Чтобы обновить, нажмите в менеджере «Проверить обновления», затем перезапустите NVDA: до этого скорость основного голоса не меняется.
 
-**עברית**: עכשיו כל קול יכול לקרוא מספרים וסימנים. יש לבחור שפה וקול ולסמן "קריאת מספרים וסימנים בקול הזה". זה פועל כשהחלפת השפות האוטומטית מופעלת. ביטול הסימון מחזיר אותם לקול הראשי. כדי לעדכן יש ללחוץ במנהל על "בדיקת עדכונים".
+**עברית**: עכשיו לכל קול יש מהירות משלו. יש לבחור קול ולהזיז את המחוון שמתחתיו: 50 היא הרגילה, 100 מהירה פי שלושה, 0 איטית פי שלושה. היא משתלבת עם המהירות שנקבעה ב-NVDA. כדי לעדכן יש ללחוץ במנהל על "בדיקת עדכונים" ואז להפעיל מחדש את NVDA: עד אז מהירות הקול הראשי אינה משתנה.
 
-`GoogleSapi-1.7.zip` is only for the updater of version 1.3.
+`GoogleSapi-1.8.zip` is only for the updater of version 1.3.
