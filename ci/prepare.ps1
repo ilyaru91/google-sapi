@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-New-Item C:\mt -ItemType Directory -Force | Out-Null; $e = "$env:RUNNER_TEMP\s15.exe"; Invoke-WebRequest 'https://github.com/ilyaru91/google-sapi/releases/download/v1.6/GoogleSapi-Setup-1.6.exe' -OutFile $e -UseBasicParsing
-$p = Start-Process $e '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en' -PassThru -Wait; "1.6 installed: $($p.ExitCode)"
+New-Item C:\mt -ItemType Directory -Force | Out-Null; $e = "$env:RUNNER_TEMP\s15.exe"; Invoke-WebRequest 'https://github.com/ilyaru91/google-sapi/releases/download/v1.7/GoogleSapi-Setup-1.7.exe' -OutFile $e -UseBasicParsing
+$p = Start-Process $e '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en' -PassThru -Wait; "1.7 installed: $($p.ExitCode)"
 $i = "$env:ProgramFiles\GoogleSapi"; Get-ChildItem $i -Recurse -File | ForEach-Object { "$($_.Length) $($_.FullName)" }
 New-Item vendor\node, devdata\voices -ItemType Directory -Force | Out-Null
 Copy-Item "$i\node.exe" vendor\node; Copy-Item "$i\licenses\node.txt" vendor\node\LICENSE; Copy-Item "$i\engine" devdata\engine -Recurse
