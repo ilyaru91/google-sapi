@@ -23,6 +23,8 @@ assert.equal(show('Привет hello', R), 'r:Привет hello');            
 assert.equal(show('שלום Привет', `${H}|Cyrl=${R}|Hebr=x:y|Nope=${E}|=|`), 'x+:שלום / r:Привет');
 assert.equal(show('Привет 50% hello, 7 & мир', `${R}|Zsym=${H}|Cyrl=${R}|Hebr=${H}|Latn=${E}`), 'r+:Привет / h+:50% / e:hello, / h+:7 & / r:мир');   // another voice for signs
 assert.equal(show('Привет 5', `${R}|Zsym=${E}`), 'r+:Привет / e:5'); assert.equal(show('5, ...', `${R}|Zsym=${E}`), 'e:5, ...');
+const P = parse(`${R}*75|Zsym=${H}*0|Cyrl=${R}*75|Hebr=${H}*0|Latn=${E}`); assert.equal(P.main, R); assert.equal(P.signs, H); assert.equal(P.readers[0].voice, R);
+assert(Math.abs(P.rates.get(R) - Math.sqrt(3)) < 1e-9); assert.equal(P.rates.get(H), 1 / 3); assert(!P.rates.has(E));
 const J = 'j:a', Z = 'z:a';
 assert.equal(show('漢字かな', `${R}|Jpan=${J}|Hani=${Z}`), 'j:漢字かな');
 let t0 = performance.now(); byLanguage('Привет hello שלום '.repeat(20000), parse(all)); console.log('division ok; 360 000 characters in', performance.now() - t0 | 0, 'ms');
@@ -44,6 +46,8 @@ const quiet = r => { const b = Buffer.concat(r.pcm); let run = 0, worst = 0, beg
   let bad = 0; const ref = r.bytes, lat = [];
   for (let i = 0; i < 60; i++) { await c.speak(all, text, { cancelAfter: 1 + i * 1500 }); const q = await c.speak(all, i % 2 ? 'OK' : 'שלום'); lat.push(q.first | 0); if (q.error || !q.bytes) bad++; }
   r = await c.speak(all, text); console.log('60 interruptions: wrong', bad, '| same phrase afterwards', r.bytes === ref, '| first sound after them, worst', Math.max(...lat), 'ms');
+  const long = async v => (await c.speak(v, 'Сегодня хорошая погода, и мы пойдём гулять.')).bytes / 48 | 0, [slow, normal, fast] = [await long(R + '*25'), await long(R), await long(R + '*75')];
+  console.log('own rate 25, 50, 75:', slow, normal, fast, 'ms'); assert(slow > normal * 1.4 && fast < normal * 0.75);
   const broken = `${R}|Cyrl=${R}|Latn=en-us-x-multi:none`; r = await c.speak(broken, 'Слово hello конец'); console.log('extra voice missing: error', r.error, ', words', r.words.length, ', sound', r.bytes / 48 | 0, 'ms');
   assert(!r.error && r.bytes > 48000);
   p.kill(); console.log('ok'); process.exit();

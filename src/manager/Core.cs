@@ -261,13 +261,14 @@ namespace GoogleSapi.Manager
         }
 
         /// <summary>Speaks with any downloaded voice without choosing it. Silent: into memory, to see that there is sound.</summary>
-        public static void Sample(Voice v, string text, bool silent)
+        public static void Sample(Voice v, string text, bool silent, int rate = Switching.NormalRate)
         {
             using (var key = Registry.CurrentUser.CreateSubKey(SampleKey))
             {
                 key.SetValue("", v.Name);
                 key.SetValue("CLSID", Clsid);
                 key.SetValue("VoiceId", v.Id);
+                key.SetValue("VoiceRate", rate.ToString());
                 using (var a = key.CreateSubKey("Attributes")) a.SetValue("Language", v.Lcid.ToString("x"));
             }
             dynamic token = Activator.CreateInstance(Type.GetTypeFromProgID("SAPI.SpObjectToken"));

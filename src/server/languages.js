@@ -1,7 +1,7 @@
 'use strict';
 // Decides which voice reads which part of a text, by its letters.
 // A program names the voices as "main" or as "main|Zsym=voice|Cyrl=voice|Hebr=voice|...". The main voice reads everything nobody else claims.
-// Zsym: numbers and signs.
+// Zsym: numbers and signs. A voice may end with its own rate, "voice*70": from 0, three times slower, through 50 to 100, three times faster.
 const LETTERS = {
   Hani: /\p{Script=Hani}/u, Jpan: /[\p{Script=Hira}\p{Script=Kana}\p{Script=Hani}ー]/u, Kore: /[\p{Script=Hang}\p{Script=Hani}]/u,
 };
@@ -15,15 +15,21 @@ const COMMON = /[0-9\p{Nl}\p{No}\p{Sc}\p{Sm}\p{So}%‰&@#*\/\\_§^]/u;
 const PAUSE = /[.!?…,;:)\]}—–\n。！？，、׃][\s"'»”)\]]*$/u;
 
 function parse(spec) {
-  const [main, ...rest] = spec.split('|'), readers = [];
+  const rates = new Map(), readers = [];
+  const plain = s => {
+    const [, voice, rate] = /^(.*?)(?:\*(\d{1,3}))?$/s.exec(s);
+    if (rate) rates.set(voice, 3 ** ((Math.min(100, rate) - 50) / 50));
+    return voice;
+  };
+  const [first, ...rest] = spec.split('|'), main = plain(first);
   let signs = main;
   for (const part of rest) {
-    const at = part.indexOf('='), letters = LETTERS[part.slice(0, at)], voice = part.slice(at + 1);
+    const at = part.indexOf('='), letters = LETTERS[part.slice(0, at)], voice = plain(part.slice(at + 1));
     if (part.startsWith('Zsym=') && voice) signs = voice;
     // The main voice always keeps its own alphabet.
     if (at > 0 && letters && voice) voice === main ? readers.unshift({ letters, voice }) : readers.push({ letters, voice });
   }
-  return { main, signs, readers };
+  return { main, signs, readers, rates };
 }
 
 /** The voice for one token: whoever can read most of its letters, the one for signs if there are none. Null: goes along with its neighbours. */

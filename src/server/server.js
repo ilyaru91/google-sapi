@@ -133,7 +133,7 @@ class Client {
       const list = split(part.text);
       list.forEach((p, i) => pieces.push({ start: part.start + p.start, text: p.text, voice: part.voice, joined: part.joined && i === list.length - 1 }));
     }
-    this.current = { seq, rate, pitch, main: voices.main, pieces, next: 0, samples: 0, ahead: 0, job: null };
+    this.current = { seq, rate, pitch, main: voices.main, rates: voices.rates, pieces, next: 0, samples: 0, ahead: 0, job: null };
     this.advance(this.current);
   }
   advance(u) {
@@ -142,7 +142,7 @@ class Client {
     const piece = u.pieces[u.next++], base = u.samples;
     const live = () => u === this.current;
     const before = u.pieces[u.next - 2];
-    u.job = submit(piece.voice, { text: piece.text, rate: u.rate, pitch: u.pitch, trimStart: !!(before && before.joined), trimEnd: piece.joined }, m => {
+    u.job = submit(piece.voice, { text: piece.text, rate: u.rate * (u.rates.get(piece.voice) || 1), pitch: u.pitch, trimStart: !!(before && before.joined), trimEnd: piece.joined }, m => {
       if (!live()) return;
       for (const [sample, start, length] of m.marks) {
         const w = Buffer.alloc(12);

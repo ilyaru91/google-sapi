@@ -61,13 +61,26 @@ namespace GoogleSapi.Manager
         public Voice Signs;
         public readonly SortedDictionary<string, Voice> Readers = new SortedDictionary<string, Voice>(StringComparer.Ordinal);
 
+        /// <summary>From 0 to 100, for voices that do not speak at the normal rate, whether they are in use or not. The scale is in server\languages.js.</summary>
+        readonly Dictionary<string, int> rates = new Dictionary<string, int>();
+        public const int NormalRate = 50;
+        public int Rate(Voice v) { int r; return rates.TryGetValue(v.Id, out r) ? r : NormalRate; }
+        public void SetRate(Voice v, int rate) { if (rate == NormalRate) rates.Remove(v.Id); else rates[v.Id] = rate; }
+        string WithRate(Voice v) { return Rate(v) == NormalRate ? v.Id : v.Id + "*" + Rate(v); }
+
         public static Switching Read(RegistryKey key, Catalog c)
         {
             var s = new Switching();
             if (key == null) return s;
             s.On = key.GetValue("Auto") as string == "1";
-            foreach (string part in ((key.GetValue("AutoVoices") as string) ?? "").Split('|'))
+            foreach (string part in ((key.GetValue("Rates") as string) ?? "").Split('|'))
             {
+                int at = part.IndexOf('*'), rate;
+                if (at > 0 && int.TryParse(part.Substring(at + 1), out rate) && rate >= 0 && rate <= 100 && rate != NormalRate) s.rates[part.Substring(0, at)] = rate;
+            }
+            foreach (string item in ((key.GetValue("AutoVoices") as string) ?? "").Split('|'))
+            {
+                string part = item.Split('*')[0];
                 var v = c.Voices.FirstOrDefault(x => part.EndsWith("=" + x.Id, StringComparison.Ordinal));
                 if (v != null && part.StartsWith(SignsCode + "=", StringComparison.Ordinal)) s.Signs = v;
                 else if (v != null && Alphabets.Of(v) != "") s.Readers[Alphabets.Of(v)] = v;
@@ -125,7 +138,9 @@ namespace GoogleSapi.Manager
         public void Write(RegistryKey key, Voice main)
         {
             key.SetValue("Auto", On ? "1" : "0");
-            key.SetValue("AutoVoices", string.Join("|", (Signs == null ? new string[0] : new[] { SignsCode + "=" + Signs.Id }).Concat(Readers.Select(r => r.Key + "=" + r.Value.Id))));
+            key.SetValue("AutoVoices", string.Join("|", (Signs == null ? new string[0] : new[] { SignsCode + "=" + WithRate(Signs) }).Concat(Readers.Select(r => r.Key + "=" + WithRate(r.Value)))));
+            key.SetValue("VoiceRate", Rate(main).ToString());
+            key.SetValue("Rates", string.Join("|", rates.Select(r => r.Key + "*" + r.Value)));
             key.SetValue("Language", LanguageAttribute(main));
         }
     }

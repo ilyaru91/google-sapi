@@ -52,6 +52,8 @@ namespace GoogleSapi
         static string ReadVoices(IntPtr key)
         {
             string all = ReadVoice(key);
+            string rate = ReadString(key, "VoiceRate");
+            if (all != null && !string.IsNullOrEmpty(rate) && rate.Length <= 3) all += "*" + rate;
             if (all == null || ReadString(key, "Auto") != "1") return all;
             foreach (string part in (ReadString(key, "AutoVoices") ?? "").Split('|'))
                 if (part.Length > 0 && Encoding.UTF8.GetByteCount(all + "|" + part) <= 255) all += "|" + part;    // one byte holds the length
