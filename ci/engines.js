@@ -1,9 +1,9 @@
-// Compares engines and voice families. node ci/engines.js <voices> <engine>...
+// Compares engines and voice families. node ci/engines.js <voices> <voice> <engine>...
 const path = require('path'), fs = require('fs');
 const { Engine } = require('../src/server/engine.js');
-const [voices, ...engines] = process.argv.slice(2);
+const [voices, only, ...engines] = process.argv.slice(2);
 const T = { en: 'The committee will announce its decision on Thursday, after reviewing all the evidence carefully.', ru: 'Завтра утром мы поедем в город, чтобы купить новые книги.', he: 'מחר בבוקר ניסע לעיר לקנות ספרים חדשים.', de: 'Morgen früh fahren wir in die Stadt, um neue Bücher zu kaufen.', fr: 'Demain matin, nous irons en ville pour acheter des livres.' };
-const list = ['ru-ru-x-multi:dfc', 'ru-ru-x-multi-seanet:dfc', 'he-il-x-multi:hea', 'he-il-x-multi-seanet:hea', 'en-us-x-multi', 'en-us-x-multi-seanet', 'en-us-x-news-lemonbalm', 'en-us-x-blueginger-lemonbalm', 'en-us-x-news-darwinnrio-lemonbalm', 'en-us-x-multi-locomel', 'fr-fr-x-multi:fra', 'fr-fr-x-multi-seanet:fra', 'fr-fr-x-multi-lemonbalm:fra', 'de-de-x-news-lemonbalm'];
+const list = [only];
 function wav(f, b) { const h = Buffer.alloc(44); h.write('RIFF'); h.writeUInt32LE(36 + b.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(24000, 24); h.writeUInt32LE(48000, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(b.length, 40); fs.writeFileSync(f, Buffer.concat([h, b])); }
 function say(e, v, t, rate, pitch) {
   const s = performance.now(); let first = 0; const parts = []; let words = 0;
