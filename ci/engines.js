@@ -32,4 +32,5 @@ function high(b) { // share of energy above 6 kHz, in dB
       } catch (x) { console.log(v + ' FAILED ' + String(x && x.message || x).slice(0, 200)); }
     }
   }
+  process.exit();
 })();

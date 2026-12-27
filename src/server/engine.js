@@ -54,6 +54,18 @@ function decodePcm(event) {
   return pcm;
 }
 
+// The engine writes its log to the output, and this process may have none. Google's file stays as it is:
+// it only gets an fs and a console that say nothing.
+function loadBindings(file) {
+  const quiet = () => {}, load = require('module').createRequire(file);
+  const silentFs = { ...fs, writeSync: (fd, ...rest) => fd === 1 || fd === 2 ? 0 : fs.writeSync(fd, ...rest) };
+  const silentConsole = { log: quiet, warn: quiet, error: quiet, info: quiet, debug: quiet };
+  const module = { exports: {} };
+  require('vm').compileFunction(fs.readFileSync(file, 'utf8'), ['module', 'exports', 'require', '__filename', '__dirname', 'console'], { filename: file })
+    (module, module.exports, id => /^(node:)?fs$/.test(id) ? silentFs : load(id), file, path.dirname(file), silentConsole);
+  return module.exports;
+}
+
 const UNSUPPORTED = /^$/;
 
 class Engine {
@@ -67,8 +79,7 @@ class Engine {
   }
 
   async load() {
-    const factory = require(path.join(this.engineDir, 'bindings_main.js'));
-    this.M = await factory({ print() {}, printErr() {} });
+    this.M = await loadBindings(path.resolve(this.engineDir, 'bindings_main.js'))({});
     this.M.FS.mkdir('/voices');
   }
 
