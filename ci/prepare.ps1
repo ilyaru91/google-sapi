@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
-$e = "$env:RUNNER_TEMP\s15.exe"; Invoke-WebRequest 'https://github.com/ilyaru91/google-sapi/releases/download/v1.5/GoogleSapi-Setup-1.5.exe' -OutFile $e -UseBasicParsing
+New-Item C:\mt -ItemType Directory -Force | Out-Null; $e = "$env:RUNNER_TEMP\s15.exe"; Invoke-WebRequest 'https://github.com/ilyaru91/google-sapi/releases/download/v1.5/GoogleSapi-Setup-1.5.exe' -OutFile $e -UseBasicParsing
 $p = Start-Process $e '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en' -PassThru -Wait; "1.5 installed: $($p.ExitCode)"
 $i = "$env:ProgramFiles\GoogleSapi"; Get-ChildItem $i -Recurse -File | ForEach-Object { "$($_.Length) $($_.FullName)" }
 New-Item vendor\node, devdata\voices -ItemType Directory -Force | Out-Null
