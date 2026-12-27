@@ -1,0 +1,36 @@
+name: windows
+on: { push: { branches: [claude/windows-build] } }
+permissions: { contents: read }
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Engine and Node from the published 1.5, voices from Google
+        shell: powershell
+        run: ./ci/prepare.ps1
+      - name: Build
+        shell: bash
+        run: ./build.sh test
+      - name: Texts
+        shell: bash
+        run: PYTHONUTF8=1 python dev/texts_test.py
+      - name: Division and real speech
+        if: always()
+        shell: bash
+        run: out/app/node.exe dev/t_languages.js "$(cygpath -w "$PWD/devdata/voices")" && out/app/node.exe ci/signs.js
+      - name: Manager
+        if: always()
+        shell: powershell
+        run: ./dev/manager-test.ps1 -Temp (New-Item "$env:RUNNER_TEMP\m" -ItemType Directory).FullName
+      - name: Installer
+        if: always()
+        shell: powershell
+        run: ./dev/setup-test.ps1 -Temp (New-Item "$env:RUNNER_TEMP\s" -ItemType Directory).FullName
+      - name: Update of the real 1.5
+        if: always()
+        shell: powershell
+        run: ./ci/update.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: release, path: out/release, compression-level: 0 }
