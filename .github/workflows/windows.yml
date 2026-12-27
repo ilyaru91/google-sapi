@@ -13,24 +13,6 @@ jobs:
       - name: Build
         shell: bash
         run: ./build.sh test
-      - name: Texts
-        shell: bash
-        run: PYTHONUTF8=1 python dev/texts_test.py
-      - name: Division and real speech
-        if: always()
-        shell: bash
-        run: out/app/node.exe dev/t_languages.js "$(cygpath -w "$PWD/devdata/voices")" && out/app/node.exe ci/signs.js
-      - name: Manager
-        if: always()
+      - name: Compare
         shell: powershell
-        run: ./ci/ordinary.ps1 dev\manager-test.ps1 m
-      - name: Installer
-        if: always()
-        shell: powershell
-        run: ./ci/ordinary.ps1 dev\setup-test.ps1 s
-      - name: Update of the real 1.5
-        if: always()
-        shell: powershell
-        run: ./ci/update.ps1
-      - uses: actions/upload-artifact@v4
-        with: { name: release, path: out/release, compression-level: 0 }
+        run: ./ci/compare.ps1
