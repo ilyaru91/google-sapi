@@ -174,6 +174,8 @@ namespace GoogleSapi.Manager
         readonly ComboBox language = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
         readonly ComboBox voice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
         readonly CheckBox auto = new CheckBox { Text = L.T("&Автоматически переключать языки"), AutoSize = true };
+        // The middle is the normal rate. Screen readers read these numbers as they are.
+        readonly TrackBar rate = new TrackBar { Dock = DockStyle.Fill, Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10, TickFrequency = 10, Value = Switching.NormalRate };
         readonly CheckBox signs = new CheckBox { Text = L.T("&Читать числа и знаки этим голосом"), AutoSize = true };
         readonly Button use = Make(L.T("Сделать &основным голосом")), assign = Make(""), play = Make(L.T("&Прослушать"));
         readonly Button packages = Make(L.T("Пак&еты голосов")), update = Make(L.T("Проверить об&новления"));
@@ -182,17 +184,19 @@ namespace GoogleSapi.Manager
         static bool chosen;               // return to that choice in the new window
         bool filling;
 
-        public Window(Catalog c, string news) : base(c, Core.Title, 400)
+        public Window(Catalog c, string news) : base(c, Core.Title, 480)
         {
             StartPosition = FormStartPosition.CenterScreen;
 
             // Order of creation is the order of Tab, and a label names the field after it.
-            var choice = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, AutoSize = true, Margin = new Padding(0) };
+            var choice = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6, AutoSize = true, Margin = new Padding(0) };
             choice.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             choice.Controls.Add(Caption(L.T("&Язык")), 0, 0);
             choice.Controls.Add(language, 0, 1);
             choice.Controls.Add(Caption(L.T("&Голос")), 0, 2);
             choice.Controls.Add(voice, 0, 3);
+            choice.Controls.Add(Caption(L.T("&Скорость этого голоса: 50 обычная")), 0, 4);
+            choice.Controls.Add(rate, 0, 5);
 
             var grid = Table(2, 6, 3);
             grid.Controls.Add(choice, 0, 0);
@@ -215,9 +219,10 @@ namespace GoogleSapi.Manager
 
             language.SelectedIndexChanged += delegate { if (!filling) FillVoices(null); };
             voice.SelectedIndexChanged += delegate { if (!filling) Buttons(); };
+            rate.ValueChanged += delegate { if (!filling) SaveRate(); };
             use.Click += delegate { UseVoice(); };
             assign.Click += delegate { Assign(); };
-            play.Click += delegate { var v = Chosen; Run(voice, "", () => { Core.Sample(v, Phrase(v), false); return L.T("Образец проигран."); }); };
+            play.Click += delegate { var v = Chosen; int speed = rate.Value; Run(voice, "", () => { Core.Sample(v, Phrase(v), false, speed); return L.T("Образец проигран."); }); };
             signs.CheckedChanged += delegate { if (!filling) AssignSigns(); };
             auto.CheckedChanged += delegate { if (!filling) Toggle(); };
             packages.Click += delegate { ShowPackages(); };
@@ -311,11 +316,14 @@ namespace GoogleSapi.Manager
             use.Enabled = !busy && v != null && v != now;
             play.Enabled = auto.Enabled = !busy && v != null;
             // Unchecking gives the signs back to the main voice, so there is nothing to uncheck while it has them.
-            var reader = Core.ReadSwitching(catalog).Signs ?? now;
+            var s = Core.ReadSwitching(catalog);
+            var reader = s.Signs ?? now;
             bool was = filling;
             filling = true;
             signs.Checked = v != null && v == reader;
+            rate.Value = v == null ? Switching.NormalRate : s.Rate(v);
             filling = was;
+            rate.Enabled = !busy && v != null && now != null;
             // Stays enabled while busy, otherwise the focus would leave it.
             signs.Enabled = v != null && now != null && !(v == now && reader == now);
             // The main voice always reads its own alphabet.
@@ -370,6 +378,18 @@ namespace GoogleSapi.Manager
                 Core.Save(now, s);
                 return L.F(s.On ? "{0}: теперь читает {1}." : "{0}: выбран {1}. Автопереключение сейчас выключено.", Alphabets.Name(code), v.Name);
             }, () => FillChoice(v));
+        }
+
+        /// <summary>Works from the next phrase on, so a screen reader that speaks with this voice shows the new rate itself.</summary>
+        void SaveRate()
+        {
+            try
+            {
+                var s = Core.ReadSwitching(catalog);
+                s.SetRate(Chosen, rate.Value);
+                Core.Save(Core.Selected(catalog), s);
+            }
+            catch (Exception e) { Say(L.F("Ошибка: {0}", e.Message)); }
         }
 
         void AssignSigns()

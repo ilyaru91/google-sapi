@@ -14,6 +14,7 @@ Installation
 Changing the voice
 Open the manager from the Start menu, choose a language and a voice, press "Use as main voice".
 All programs use it from the next phrase, without a restart. The choice is shared by the whole computer.
+Each voice has its own rate: move the slider under the voice, 50 is normal. It is added to the rate set in NVDA.
 After changing the language restart NVDA: it learns the language of a voice only when it starts.
 
 Automatic language switching

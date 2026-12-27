@@ -54,6 +54,7 @@ try {
     Click assign; (G auto).Checked = $false; Auto 'off'; (G auto).Checked = $true; Auto 'on again'
     function Signs($on) { [Threading.SynchronizationContext]::SetSynchronizationContext((New-Object Windows.Forms.WindowsFormsSynchronizationContext)); (G signs).Checked = $on; Pump }
     Pick "${B}:dfc"; Signs $true; Auto 'Russian reads signs'; Signs $false; Auto 'signs back to the main voice'; "main can be unchecked: $((G signs).Enabled)"
+    (G rate).Value = 70; Pick "${H}:hea"; "rate of another voice: $((G rate).Value)"; Pick "${B}:dfc"; $a = $hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'); "rate kept: $((G rate).Value), $($a.GetValue('AutoVoices')), main $($a.GetValue('VoiceRate')), all $($a.GetValue('Rates')), name '$((G rate).AccessibilityObject.Name)', value '$((G rate).AccessibilityObject.Value)'"; (G rate).Value = 50
     function Packages { [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.PackagesWindow'), $any, $null, @(,$cat), $null) }
     $pw = Packages; $s = G search $pw; $pl = G packages $pw
     foreach ($q in 'иврит', 'русский', 'en-US', 'zzzz') { $s.Text = $q; "search '$q': $($pl.Items.Count), '$($pl.SelectedItem)', download $((G get $pw).Enabled), delete $((G drop $pw).Enabled)" }; $s.Text = ''
