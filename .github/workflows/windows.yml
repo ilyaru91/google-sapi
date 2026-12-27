@@ -1,32 +1,25 @@
 name: windows
-# Builds and tests. Publishes nothing.
-on: { push: { branches: [claude/windows-build] } }
+on: { push: { branches: [claude/lemonbalm-engine-ci] } }
 permissions: { contents: read }
 jobs:
-  installer:
+  engines:
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - shell: powershell
-        run: ./ci/prepare.ps1
       - shell: bash
-        run: ./build.sh
-      - shell: bash
-        run: out/app/node.exe dev/t_languages.js "$(cygpath -w "$PWD/devdata/voices")"
-      - shell: powershell
-        run: ./ci/update.ps1
-  window:
-    runs-on: windows-2022
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - shell: powershell
-        run: ./ci/prepare.ps1
-      - name: Window, with a manager that skips the voice check this Windows refuses
-        shell: bash
         run: |
-          sed -i -E 's/public static void Sample\((.*)\)(\r?)$/public static void Sample(\1) { }\n        static void Sample0(\1)/' src/manager/Core.cs
-          grep -c 'void Sample0' src/manager/Core.cs
-          ./build.sh > /dev/null
-          powershell -NoProfile -ExecutionPolicy Bypass -File dev/manager-test.ps1 -Temp 'C:\mt' || true
+          C=6ad208559b5bd3de42d7f51ed4ceee81b5cbe0ad; P=Google-TTS-For-NVDA
+          curl -sSfL https://codeload.github.com/phamhungvuong302/$P/tar.gz/$C | tar xz
+          curl -sSfL https://codeload.github.com/phamhungvuong302/$P/tar.gz/refs/tags/v1.0 | tar xz
+          mkdir -p e v; for d in $P-*; do cp -r $d/googleTtsForNvda/synthDrivers/googleTtsForNvda/WasmTtsEngine/2* e/; done; ls e; cp e/20261110.1/voices.json e/20260917.1/voices.json
+          node -e '
+          const l=JSON.parse(require("fs").readFileSync("e/20261110.1/voices.json"));const want=new Set(["ru-ru-x-multi-seanet","he-il-x-multi-seanet","en-us-x-multi-seanet","en-us-x-news-lemonbalm","en-us-x-blueginger-lemonbalm","en-us-x-news-darwinnrio-lemonbalm","en-us-x-multi-locomel","fr-fr-x-multi-seanet","fr-fr-x-multi-lemonbalm","de-de-x-news-lemonbalm"]);
+          for(const p of l)if(want.has(p.id)&&p.dependentVoiceId)want.add(p.dependentVoiceId);
+          for(const p of l)if(want.has(p.id))console.log(p.id,p.url,p.sha256Checksum)' > list
+          cat list | while read i u s; do (curl -sSfL "$u" -o v/$i.zvoice && echo "$s *v/$i.zvoice" | sha256sum -c -) & done; wait
+      - shell: bash
+        run: |
+          node --version; node ci/engines.js v e/20260917.1 > old.txt 2>&1 & node ci/engines.js v e/20261110.1 > new.txt 2>&1; wait; cat old.txt new.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: samples, path: wav }

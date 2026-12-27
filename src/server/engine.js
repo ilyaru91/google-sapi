@@ -54,7 +54,7 @@ function decodePcm(event) {
   return pcm;
 }
 
-const UNSUPPORTED = /locomel|lemonbalm/i;
+const UNSUPPORTED = /^$/;
 
 class Engine {
   constructor(engineDir, voicesDir) {
