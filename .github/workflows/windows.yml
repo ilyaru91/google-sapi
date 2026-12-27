@@ -23,11 +23,11 @@ jobs:
       - name: Manager
         if: always()
         shell: powershell
-        run: ./dev/manager-test.ps1 -Temp (New-Item "$env:RUNNER_TEMP\m" -ItemType Directory).FullName
+        run: ./ci/ordinary.ps1 dev\manager-test.ps1 m
       - name: Installer
         if: always()
         shell: powershell
-        run: ./dev/setup-test.ps1 -Temp (New-Item "$env:RUNNER_TEMP\s" -ItemType Directory).FullName
+        run: ./ci/ordinary.ps1 dev\setup-test.ps1 s
       - name: Update of the real 1.5
         if: always()
         shell: powershell

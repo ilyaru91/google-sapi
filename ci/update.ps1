@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+﻿$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $i = "$env:ProgramFiles\GoogleSapi"; New-Item "$i\voices" -ItemType Directory -Force | Out-Null; Copy-Item devdata\voices\*.zvoice "$i\voices"
 Start-Process "$i\GoogleSapi.exe" '--register' -Wait
 $k = 'HKLM:\SOFTWARE\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'
