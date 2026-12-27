@@ -26,6 +26,7 @@ jobs:
       - name: Window, with a manager that skips the voice check this Windows refuses
         shell: bash
         run: |
-          sed -i 's/public static void Sample(Voice v, string text, bool silent)/public static void Sample(Voice v, string text, bool silent) { }\n        static void Sample0(Voice v, string text, bool silent)/' src/manager/Core.cs
+          sed -i -E 's/public static void Sample\((.*)\)(\r?)$/public static void Sample(\1) { }\n        static void Sample0(\1)/' src/manager/Core.cs
+          grep -c 'void Sample0' src/manager/Core.cs
           ./build.sh > /dev/null
           powershell -NoProfile -ExecutionPolicy Bypass -File dev/manager-test.ps1 -Temp 'C:\mt' || true
