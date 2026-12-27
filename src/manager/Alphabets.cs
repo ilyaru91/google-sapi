@@ -55,7 +55,10 @@ namespace GoogleSapi.Manager
     /// <summary>Which voice reads which alphabet. Kept next to the chosen voice, where every program's engine reads it.</summary>
     sealed class Switching
     {
+        const string SignsCode = "Zsym";
         public bool On;
+        /// <summary>Reads numbers and signs. Null: the main voice does.</summary>
+        public Voice Signs;
         public readonly SortedDictionary<string, Voice> Readers = new SortedDictionary<string, Voice>(StringComparer.Ordinal);
 
         public static Switching Read(RegistryKey key, Catalog c)
@@ -66,7 +69,8 @@ namespace GoogleSapi.Manager
             foreach (string part in ((key.GetValue("AutoVoices") as string) ?? "").Split('|'))
             {
                 var v = c.Voices.FirstOrDefault(x => part.EndsWith("=" + x.Id, StringComparison.Ordinal));
-                if (v != null && Alphabets.Of(v) != "") s.Readers[Alphabets.Of(v)] = v;
+                if (v != null && part.StartsWith(SignsCode + "=", StringComparison.Ordinal)) s.Signs = v;
+                else if (v != null && Alphabets.Of(v) != "") s.Readers[Alphabets.Of(v)] = v;
             }
             return s;
         }
@@ -76,11 +80,13 @@ namespace GoogleSapi.Manager
         {
             if (before != null && Alphabets.Of(before) != "" && !Readers.ContainsKey(Alphabets.Of(before))) Readers[Alphabets.Of(before)] = before;
             if (Alphabets.Of(now) != "") Readers[Alphabets.Of(now)] = now;
+            if (Signs == now) Signs = null;
         }
 
         /// <summary>Drops voices that are gone, putting another one of the same alphabet in their place if there is one.</summary>
         public void Repair(Catalog c)
         {
+            if (Signs != null && !Signs.Package.OnDisk) Signs = null;
             foreach (string code in Readers.Keys.ToList())
             {
                 if (Readers[code].Package.OnDisk) continue;
@@ -119,7 +125,7 @@ namespace GoogleSapi.Manager
         public void Write(RegistryKey key, Voice main)
         {
             key.SetValue("Auto", On ? "1" : "0");
-            key.SetValue("AutoVoices", string.Join("|", Readers.Select(r => r.Key + "=" + r.Value.Id)));
+            key.SetValue("AutoVoices", string.Join("|", (Signs == null ? new string[0] : new[] { SignsCode + "=" + Signs.Id }).Concat(Readers.Select(r => r.Key + "=" + r.Value.Id))));
             key.SetValue("Language", LanguageAttribute(main));
         }
     }

@@ -174,6 +174,7 @@ namespace GoogleSapi.Manager
         readonly ComboBox language = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
         readonly ComboBox voice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
         readonly CheckBox auto = new CheckBox { Text = L.T("&Автоматически переключать языки"), AutoSize = true };
+        readonly CheckBox signs = new CheckBox { Text = L.T("&Читать числа и знаки этим голосом"), AutoSize = true };
         readonly Button use = Make(L.T("Сделать &основным голосом")), assign = Make(""), play = Make(L.T("&Прослушать"));
         readonly Button packages = Make(L.T("Пак&еты голосов")), update = Make(L.T("Проверить об&новления"));
         readonly ComboBox tongue = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
@@ -193,20 +194,22 @@ namespace GoogleSapi.Manager
             choice.Controls.Add(Caption(L.T("&Голос")), 0, 2);
             choice.Controls.Add(voice, 0, 3);
 
-            var grid = Table(2, 5, 2);
+            var grid = Table(2, 6, 3);
             grid.Controls.Add(choice, 0, 0);
             grid.Controls.Add(Column(use, assign, play), 1, 0);
-            grid.Controls.Add(auto, 0, 1);
+            grid.Controls.Add(signs, 0, 1);
+            grid.SetColumnSpan(signs, 2);
+            grid.Controls.Add(auto, 0, 2);
             grid.SetColumnSpan(auto, 2);
-            grid.Controls.Add(Column(packages, update, close), 1, 2);
+            grid.Controls.Add(Column(packages, update, close), 1, 3);
             var bottom = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, Margin = new Padding(0) };
             bottom.Controls.Add(Caption(L.T("Язык &интерфейса (Interface language)")));
             bottom.Controls.Add(tongue);
             tongue.Items.AddRange(L.Names);
             tongue.SelectedIndex = Array.IndexOf(L.Codes, L.Current);
-            grid.Controls.Add(bottom, 0, 3);
+            grid.Controls.Add(bottom, 0, 4);
             grid.SetColumnSpan(bottom, 2);
-            grid.Controls.Add(status, 0, 4);
+            grid.Controls.Add(status, 0, 5);
             grid.SetColumnSpan(status, 2);
             Controls.Add(grid);
 
@@ -215,6 +218,7 @@ namespace GoogleSapi.Manager
             use.Click += delegate { UseVoice(); };
             assign.Click += delegate { Assign(); };
             play.Click += delegate { var v = Chosen; Run(voice, "", () => { Core.Sample(v, Phrase(v), false); return L.T("Образец проигран."); }); };
+            signs.CheckedChanged += delegate { if (!filling) AssignSigns(); };
             auto.CheckedChanged += delegate { if (!filling) Toggle(); };
             packages.Click += delegate { ShowPackages(); };
             update.Click += delegate { CheckUpdate(); };
@@ -250,10 +254,12 @@ namespace GoogleSapi.Manager
         /// <summary>The name of a language and what its voices are used for: this is the only place that shows it.</summary>
         static string Describe(string code, Voice now, Switching s)
         {
-            if (now != null && now.Language == code) return L.F("{0}, основной голос: {1}", LanguageName(code), now.Name);
+            string text = LanguageName(code);
+            if (now != null && now.Language == code) text = L.F("{0}, основной голос: {1}", text, now.Name);
             foreach (var r in s.Readers)
-                if (r.Value != now && r.Value.Language == code) return L.F("{0}, {1}: {2}", LanguageName(code), Alphabets.Name(r.Key), r.Value.Name);
-            return L.F("{0}, не используется", LanguageName(code));
+                if (r.Value != now && r.Value.Language == code) text = L.F("{0}, {1}: {2}", text, Alphabets.Name(r.Key), r.Value.Name);
+            if (s.Signs != null && s.Signs.Language == code) text = L.F("{0}, {1}: {2}", text, L.T("Числа и знаки"), s.Signs.Name);
+            return text == LanguageName(code) ? L.F("{0}, не используется", text) : text;
         }
 
         void FillChoice(Voice keep)
@@ -286,7 +292,8 @@ namespace GoogleSapi.Manager
             {
                 foreach (var v in catalog.Voices) if (v.Package.OnDisk && v.Language == l.Code) voice.Items.Add(v);
                 // Start on the voice this language already uses.
-                var used = now != null && now.Language == l.Code ? now : Core.ReadSwitching(catalog).Readers.Values.FirstOrDefault(v => v.Language == l.Code);
+                var s = Core.ReadSwitching(catalog);
+                var used = now != null && now.Language == l.Code ? now : s.Readers.Values.Concat(new[] { s.Signs }).FirstOrDefault(v => v != null && v.Language == l.Code);
                 if (keep != null && voice.Items.Contains(keep)) voice.SelectedItem = keep;
                 else if (used != null && voice.Items.Contains(used)) voice.SelectedItem = used;
                 else voice.SelectedIndex = 0;
@@ -303,6 +310,14 @@ namespace GoogleSapi.Manager
             update.Enabled = tongue.Enabled = packages.Enabled = !busy;
             use.Enabled = !busy && v != null && v != now;
             play.Enabled = auto.Enabled = !busy && v != null;
+            // Unchecking gives the signs back to the main voice, so there is nothing to uncheck while it has them.
+            var reader = Core.ReadSwitching(catalog).Signs ?? now;
+            bool was = filling;
+            filling = true;
+            signs.Checked = v != null && v == reader;
+            filling = was;
+            // Stays enabled while busy, otherwise the focus would leave it.
+            signs.Enabled = v != null && now != null && !(v == now && reader == now);
             // The main voice always reads its own alphabet.
             assign.Enabled = !busy && now != null && code != "" && code != Alphabets.Of(now);
             assign.Text = L.F(Assigned(v) ? "У&брать из переключения: {0}" : "&Включить в переключение: {0}", code != "" ? Alphabets.Name(code) : v != null ? LanguageName(v.Language) : "");
@@ -319,9 +334,10 @@ namespace GoogleSapi.Manager
             s.On = auto.Checked;
             s.SetMain(null, now);
             Func<List<string>> others = () => s.Readers.Where(r => r.Value != now).Select(r => Alphabets.Name(r.Key) + ": " + r.Value.Name).ToList();
+            string signsBy = L.T("Числа и знаки") + ": " + (s.Signs ?? now).Name;
             if (s.On && others().Count == 0) s.Fill(catalog);
             Store(now, s, !s.On ? L.T("Автопереключение выключено. Всё читает основной голос.")
-                : others().Count > 0 ? L.F("Автопереключение включено. {0}. Цифры, знаки и всё остальное читает основной голос.", string.Join("; ", others()))
+                : others().Count > 0 || s.Signs != null ? L.F("Автопереключение включено. {0}. Остальное читает основной голос.", string.Join("; ", others().Concat(new[] { signsBy })))
                 : L.T("Автопереключение включено, но скачан только один алфавит. Скачайте пакет другого языка."));
         }
 
@@ -354,6 +370,23 @@ namespace GoogleSapi.Manager
                 Core.Save(now, s);
                 return L.F(s.On ? "{0}: теперь читает {1}." : "{0}: выбран {1}. Автопереключение сейчас выключено.", Alphabets.Name(code), v.Name);
             }, () => FillChoice(v));
+        }
+
+        void AssignSigns()
+        {
+            var now = Core.Selected(catalog);
+            var keep = Chosen;
+            var v = signs.Checked ? keep : now;
+            if (busy) { Buttons(); return; }
+            Run(keep == now ? (Control)voice : signs, "", () =>
+            {
+                try { Core.Sample(v, "1", true); }
+                catch (Exception e) { return L.F("Голос не говорит, ничего не изменено. {0}", e.Message); }
+                var s = Core.ReadSwitching(catalog);
+                s.Signs = v == now ? null : v;
+                Core.Save(now, s);
+                return L.F(s.On ? "{0}: теперь читает {1}." : "{0}: выбран {1}. Автопереключение сейчас выключено.", L.T("Числа и знаки"), v.Name);
+            }, () => FillChoice(keep));
         }
 
         void UseVoice()

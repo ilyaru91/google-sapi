@@ -1,6 +1,7 @@
 'use strict';
 // Decides which voice reads which part of a text, by its letters.
-// A program names the voices as "main" or as "main|Cyrl=voice|Hebr=voice|...". The main voice reads everything nobody else claims.
+// A program names the voices as "main" or as "main|Zsym=voice|Cyrl=voice|Hebr=voice|...". The main voice reads everything nobody else claims.
+// Zsym: numbers and signs.
 const LETTERS = {
   Hani: /\p{Script=Hani}/u, Jpan: /[\p{Script=Hira}\p{Script=Kana}\p{Script=Hani}ー]/u, Kore: /[\p{Script=Hang}\p{Script=Hani}]/u,
 };
@@ -8,23 +9,25 @@ for (const s of 'Latn Cyrl Hebr Arab Deva Grek Thai Beng Guru Gujr Orya Taml Tel
 // A number with its minus, point and colon; a word; signs that are read aloud. Commas, full stops, quotes and the like
 // are not here: they are not spoken but shape the melody of the phrase they stand in, so they stay with it.
 const TOKEN = /(?:(?<![^\s(])[-−])?\d+(?:[.,:]\d+)*[\p{L}\p{M}\p{N}'’׳״]*|[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’׳״]*|[\p{Sc}\p{Sm}\p{So}%‰&@#*\/\\_§^]+/gu;
-// The main voice reads these when there are no letters beside them. Digits of other scripts are not here: it may not know them.
+// One voice, normally the main one, reads these when there are no letters beside them. Digits of other scripts are not here: it may not know them.
 const COMMON = /[0-9\p{Nl}\p{No}\p{Sc}\p{Sm}\p{So}%‰&@#*\/\\_§^]/u;
 // Between two languages a pause belongs only where the text has one.
 const PAUSE = /[.!?…,;:)\]}—–\n。！？，、׃][\s"'»”)\]]*$/u;
 
 function parse(spec) {
   const [main, ...rest] = spec.split('|'), readers = [];
+  let signs = main;
   for (const part of rest) {
     const at = part.indexOf('='), letters = LETTERS[part.slice(0, at)], voice = part.slice(at + 1);
+    if (part.startsWith('Zsym=') && voice) signs = voice;
     // The main voice always keeps its own alphabet.
     if (at > 0 && letters && voice) voice === main ? readers.unshift({ letters, voice }) : readers.push({ letters, voice });
   }
-  return { main, readers };
+  return { main, signs, readers };
 }
 
-/** The voice for one token: whoever can read most of its letters, the main one for numbers and signs. Null: goes along with its neighbours. */
-function reader(word, now, { main, readers }) {
+/** The voice for one token: whoever can read most of its letters, the one for signs if there are none. Null: goes along with its neighbours. */
+function reader(word, now, { main, signs, readers }) {
   const votes = new Map();
   for (const c of word) {
     if (!/[\p{L}\p{M}]/u.test(c)) continue;
@@ -35,12 +38,12 @@ function reader(word, now, { main, readers }) {
   }
   let best = null;
   for (const [v, n] of votes) if (!best || n > votes.get(best)) best = v;
-  return best || (COMMON.test(word) ? main : null);
+  return best || (COMMON.test(word) ? signs : null);
 }
 
 /** Returns [{start, text, voice, joined}] covering the whole text. joined: the next part continues the same phrase. */
 function byLanguage(text, voices) {
-  if (!voices.readers.length) return [{ start: 0, text, voice: voices.main, joined: false }];
+  if (!voices.readers.length && voices.signs === voices.main) return [{ start: 0, text, voice: voices.main, joined: false }];
   const parts = [];
   let from = 0, now = null, m;
   TOKEN.lastIndex = 0;

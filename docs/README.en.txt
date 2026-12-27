@@ -22,7 +22,8 @@ a Russian one, Hebrew letters by a Hebrew one, Latin by an English one. The "Lan
 To choose the voice for Hebrew letters, choose Hebrew, then a voice, and press "Use for Hebrew letters". Other alphabets
 work the same way. If the voice is already in use, the same button removes it. Choices are kept while switching is off.
 Languages with the same letters, such as English and French, cannot be told apart: one voice per alphabet.
-Numbers and signs such as % or @ are read by the main voice. Commas and full stops only shape the melody of a phrase,
+Numbers and signs such as % or @ are read by the main voice. To give them to another voice, choose it and
+check "Read numbers and signs with this voice". Commas and full stops only shape the melody of a phrase,
 so they stay with it. Digits inside a word, as in MP3, are read together with the word.
 Each extra language takes about 260 MB of memory and releases it after 10 minutes without use.
 Do not combine this with other automatic switching, for example in NVDA or the autoTTS add-on.
