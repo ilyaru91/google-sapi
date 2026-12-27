@@ -31,31 +31,32 @@ try {
     Call Sample @($byId["${B}:dfc"], '1', $true); 'silent sample of a voice that is not chosen: ok'
     $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, $null), $null)
     $w.StartPosition = 'Manual'; $w.Location = New-Object Drawing.Point -30000, -30000; $w.ShowInTaskbar = $false; $w.Show()
-    function G($n) { $w.GetType().GetField($n, $any).GetValue($w) }
-    $vo = G voice; $s = G search; $pl = G packages; "status: $((G status).Text)"
-    "voices: $($vo.Items.Count), first '$($vo.Items[0])'; selected '$($vo.SelectedItem)'"
+    function G($n, $of = $w) { $of.GetType().GetField($n, $any).GetValue($of) }
+    $l = G language; $vo = G voice; "status: $((G status).Text)"
+    "languages: $($l.Items -join ' | '); selected '$($l.SelectedItem)' / '$($vo.SelectedItem)'"
+    foreach ($i in 0..($l.Items.Count - 1)) { $l.SelectedIndex = $i; "  $($l.SelectedItem): $($vo.Items.Count) voices, first '$($vo.SelectedItem)', use $((G use).Enabled), '$((G assign).Text)' $((G assign).Enabled)" }
     function IdOf($v) { $v.GetType().GetField('Id').GetValue($v) }
-    function Pick($id) { foreach ($i in 0..($vo.Items.Count - 1)) { if ((IdOf $vo.Items[$i]) -eq $id) { $vo.SelectedIndex = $i; return } }; throw "no voice $id" }
-    Pick "${N}:dfc"
+    function Pick($id) { foreach ($k in 0..($l.Items.Count - 1)) { $l.SelectedIndex = $k; foreach ($i in 0..($vo.Items.Count - 1)) { if ((IdOf $vo.Items[$i]) -eq $id) { $vo.SelectedIndex = $i; return } } }; throw "no voice $id" }
+    Pick "${B}:dfc"
     (G use).PerformClick(); $end = (Get-Date).AddSeconds(15); while ((G busy) -and (Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 }; "after the button: $((G status).Text)"; State 'button'
     # Application.Run keeps this context for the whole life of the real window, DoEvents drops it every time.
     function Click($n) { $script:lost = [Threading.SynchronizationContext]::Current -isnot [Windows.Forms.WindowsFormsSynchronizationContext]
         [Threading.SynchronizationContext]::SetSynchronizationContext((New-Object Windows.Forms.WindowsFormsSynchronizationContext)); (G $n).PerformClick(); Pump; if (G busy) { throw "window is stuck after $n" } }
-    function Menu { $w.GetType().GetMethod('VoiceMenu', $any).Invoke($w, $null).MenuItems }
-    function Choose($branch, $i) { [Threading.SynchronizationContext]::SetSynchronizationContext((New-Object Windows.Forms.WindowsFormsSynchronizationContext)); (Menu)[$branch].MenuItems[$i].PerformClick(); Pump; if (G busy) { throw 'window is stuck after the menu' } }
     function Pump { $end = (Get-Date).AddSeconds(15); while ((G busy) -and (Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 20 } }
-    function Auto($what) { $a = $hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'); "${what}: '$((G status).Text)' | auto $($a.GetValue('Auto')) lang $($a.GetValue('Language')) $($a.GetValue('AutoVoices'))"; foreach ($i in (G readers).Items) { "     $i" } }
+    function Auto($what) { $a = $hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'); "${what}: '$((G status).Text)' | auto $($a.GetValue('Auto')) lang $($a.GetValue('Language')) $($a.GetValue('AutoVoices'))"; foreach ($i in $l.Items) { "     $i" } }
     $solo = Start-Process "$env:windir\System32\WindowsPowerShell\v1.0\powershell.exe" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Temp\off.txt" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\mixed.ps1`""; [void]$solo.WaitForExit(20000); "switching off: $(Get-Content "$Temp\off.txt" -Encoding UTF8)"
     (G auto).Checked = $true; Auto 'switching on'
     $jobs = foreach ($ps in 'System32', 'SysWOW64') { Start-Process "$env:windir\$ps\WindowsPowerShell\v1.0\powershell.exe" -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Temp\$ps.txt" -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSScriptRoot\mixed.ps1`"" }
     $jobs | ForEach-Object { [void]$_.WaitForExit(20000) }; foreach ($ps in 'System32', 'SysWOW64') { "switching on, ${ps}: $(Get-Content "$Temp\$ps.txt" -Encoding UTF8)" }
-    "menu: $((Menu | ForEach-Object { "$($_.Text) ($($_.MenuItems.Count))" }) -join ', ')"; Choose 0 3; Auto 'another voice from the menu'
-    Pick "${H}:hea"; Click use; "context was lost by the test: $lost"; Auto 'Hebrew becomes the main voice'
-    (G readers).SelectedIndex = 0; Click dismiss; Auto 'first in the list removed'
-    Choose 0 0; (G auto).Checked = $false; Auto 'off'; (G auto).Checked = $true; Auto 'on again'
-    foreach ($q in 'иврит', 'русский', 'en-US', 'zzzz') { $s.Text = $q; "search '$q': $($pl.Items.Count), '$($pl.SelectedItem)', download $((G get).Enabled), delete $((G drop).Enabled)" }; $s.Text = ''
-    (G onlyLocal).Checked = $true; "only downloaded: $($pl.Items.Count)"; (G onlyLocal).Checked = $false; $pl.SelectedIndex = 0
-    $c = $vo; $seen = @(); while ($c) { if ($c.CanSelect -and $c.TabStop) { $seen += "$($c.GetType().Name):$($c.AccessibilityObject.Name)" }; $c = $w.GetNextControl($c, $true) }; 'Tab: ' + ($seen -join ' > ')
+    Pick "${H}:hea"; $vo.SelectedIndex = 3; Click assign; Auto 'another Hebrew voice'
+    Click use; "context was lost by the test: $lost"; Auto 'Hebrew becomes the main voice'
+    Pick "${B}:dfc"; "Russian button: '$((G assign).Text)'"; Click assign; Auto 'Russian removed'
+    Click assign; (G auto).Checked = $false; Auto 'off'; (G auto).Checked = $true; Auto 'on again'
+    function Packages { [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.PackagesWindow'), $any, $null, @(,$cat), $null) }
+    $pw = Packages; $s = G search $pw; $pl = G packages $pw
+    foreach ($q in 'иврит', 'русский', 'en-US', 'zzzz') { $s.Text = $q; "search '$q': $($pl.Items.Count), '$($pl.SelectedItem)', download $((G get $pw).Enabled), delete $((G drop $pw).Enabled)" }; $s.Text = ''
+    (G onlyLocal $pw).Checked = $true; "only downloaded: $($pl.Items.Count)"; $pw.Dispose()
+    $c = $l; $seen = @(); while ($c) { if ($c.CanSelect -and $c.TabStop) { $seen += "$($c.GetType().Name):$($c.AccessibilityObject.Name)" }; $c = $w.GetNextControl($c, $true) }; 'Tab: ' + ($seen -join ' > ')
     $w.Dispose()
     foreach ($code in 'ru', 'en', 'he') {
         Tongue $code; $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, $null), $null)
@@ -64,9 +65,9 @@ try {
         while ($q.Count) { $c = $q.Dequeue(); foreach ($x in $c.Controls) { $q.Enqueue($x) }
             if ($c -is [Windows.Forms.ButtonBase] -or $c -is [Windows.Forms.Label]) { $texts += $c.Text; if ($c.Right -gt $c.Parent.ClientSize.Width + 1 -or $c.Left -lt -1) { $cut += $c.Text } } }
         $keys = $texts | ForEach-Object { if ($_ -match '&(.)') { $matches[1].ToLower() } else { "none:$_" } }
-        $c = (G voice); while ($c) { if ($c.CanSelect -and $c.TabStop) { $names += $c.AccessibilityObject.Name }; $c = $w.GetNextControl($c, $true) }
-        "== ${code}: '$($w.Text)', right to left $($w.RightToLeftLayout), letters $($keys.Count), repeated: $(($keys | Group-Object | Where-Object Count -gt 1).Name -join ' '), cut off: $($cut -join ' | ')"; "   $($names -join ' > ')"; "   $((G status).Text)"; "   $((G packages).SelectedItem)"; (G readers).Items | ForEach-Object { "   $_" }
-        foreach ($s2 in 'иврит', 'hebrew', 'עברית') { (G search).Text = $s2; "   search ${s2}: $((G packages).Items.Count)" }
+        $c = (G language); while ($c) { if ($c.CanSelect -and $c.TabStop) { $names += $c.AccessibilityObject.Name }; $c = $w.GetNextControl($c, $true) }
+        "== ${code}: '$($w.Text)', right to left $($w.RightToLeftLayout), letters $($keys.Count), repeated: $(($keys | Group-Object | Where-Object Count -gt 1).Name -join ' '), cut off: $($cut -join ' | ')"; "   $($names -join ' > ')"; "   $((G status).Text)"; (G language).Items | ForEach-Object { "   $_" }
+        $pw = Packages; "   $((G packages $pw).SelectedItem)"; foreach ($s2 in 'иврит', 'hebrew', 'עברית') { (G search $pw).Text = $s2; "   search ${s2}: $((G packages $pw).Items.Count)" }; $pw.Dispose()
         $w.Dispose()
     }
     Tongue 'ru'

@@ -3,23 +3,24 @@ Google Voices for SAPI 5
 Installation
 1. Run GoogleSapi-Setup and confirm the Windows request for administrator rights. The installer is not signed,
    so Windows may warn about an unknown publisher.
-2. At the end the voice manager opens. If there are no voices yet, find a package and press "Download package".
+2. At the end the voice manager opens. If there are no voices yet, press "Voice packages",
+   find a package and press "Download package".
    Packages already downloaded by the NVDA add-on googleTtsForNvda are taken from the disk. The rest come
    from dl.google.com. Escape cancels a download.
-3. At the top of the window choose the main voice, then press "Use this voice".
+3. Close that window, choose a language and a voice, then press "Use as main voice".
 4. Restart NVDA, press NVDA+Ctrl+S, choose "Microsoft Speech API version 5", and in the speech settings
    choose the voice "Google TTS". It has the same name in other programs.
 
 Changing the voice
-Open the manager from the Start menu, choose the main voice, press "Use this voice".
+Open the manager from the Start menu, choose a language and a voice, press "Use as main voice".
 All programs use it from the next phrase, without a restart. The choice is shared by the whole computer.
 After changing the language restart NVDA: it learns the language of a voice only when it starts.
 
 Automatic language switching
 Check "Automatically switch languages". Each alphabet is then read by its own voice, for example Cyrillic by
-a Russian one, Hebrew letters by a Hebrew one, Latin by an English one. The "Auto-switch list" shows them.
-To add or replace a voice there, press "Add or change voice" and pick a language and a voice in the menu.
-The list can be changed while switching is off and is kept.
+a Russian one, Hebrew letters by a Hebrew one, Latin by an English one. The "Language" field tells what each language is used for.
+To choose the voice for Hebrew letters, choose Hebrew, then a voice, and press "Use for Hebrew letters". Other alphabets
+work the same way. If the voice is already in use, the same button removes it. Choices are kept while switching is off.
 Languages with the same letters, such as English and French, cannot be told apart: one voice per alphabet.
 Numbers and signs such as % or @ are read by the main voice. Commas and full stops only shape the melody of a phrase,
 so they stay with it. Digits inside a word, as in MP3, are read together with the word.
@@ -27,6 +28,7 @@ Each extra language takes about 260 MB of memory and releases it after 10 minute
 Do not combine this with other automatic switching, for example in NVDA or the autoTTS add-on.
 
 Packages
+The "Voice packages" button opens the window where packages are found, downloaded and deleted.
 "Delete package" removes a package from the disk. If Google TTS was using a voice from it, it changes to another
 downloaded voice. Natural packages work only together with the standard package of the same language, which is
 downloaded automatically.
