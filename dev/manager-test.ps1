@@ -28,7 +28,7 @@ try {
     $end = (Get-Date).AddSeconds(40); while (-not ((Test-Path "$Temp\System32.ready") -and (Test-Path "$Temp\SysWOW64.ready")) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 50 }
     Call Select @($cat, $byId['he-il-x-multi:hea']); State 'chosen Hebrew'; New-Item "$Temp\go" -ItemType File | Out-Null
     $jobs | ForEach-Object { [void]$_.WaitForExit(20000) }; foreach ($ps in 'System32', 'SysWOW64') { Get-Content "$Temp\$ps.txt", "$Temp\$ps.err" -Encoding UTF8 }
-    Call Sample @($byId["${B}:dfc"], '1', $true); 'silent sample of a voice that is not chosen: ok'
+    Call Sample @($byId["${B}:dfc"], '1', $true, 50); 'silent sample of a voice that is not chosen: ok'
     $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, $null), $null)
     $w.StartPosition = 'Manual'; $w.Location = New-Object Drawing.Point -30000, -30000; $w.ShowInTaskbar = $false; $w.Show()
     function G($n, $of = $w) { $of.GetType().GetField($n, $any).GetValue($of) }
