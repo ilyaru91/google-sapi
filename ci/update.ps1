@@ -13,6 +13,8 @@ State after; Say 'Windows 11 50% off & more'; Say 'שלום 2024'
 Set-ItemProperty $k AutoVoices ('Zsym=he-il-x-multi:hea|' + (Get-ItemProperty $k).AutoVoices); State 'Hebrew reads signs'; Say 'Windows 11 50% off & more'
 if ((Get-ItemProperty $k).AutoVoices -notlike '*Hebr=he-il-x-multi:hea*') { throw 'choice lost' }
 if ((Get-Item "$i\GoogleSapi.exe").VersionInfo.FileVersion -ne '1.8.0.0') { throw 'old version' }
-foreach ($r in '25', '50', '75') { Set-ItemProperty $k VoiceRate $r; "rate $r"; Say 'Сегодня хорошая погода' }
 Set-ItemProperty $k VoiceRate '50'; $p = Get-ItemProperty $k; Set-ItemProperty $k AutoVoices ($p.AutoVoices -replace 'Latn=en-au-x-multi:afh', 'Latn=en-au-x-multi:afh*75'); 'English 75'; Say 'good morning everybody'; Set-ItemProperty $k AutoVoices $p.AutoVoices; 'English 50'; Say 'good morning everybody'
 Get-FileHash out\release\* | ForEach-Object { "$($_.Hash) $($_.Path)" }
+
+# This process still holds the engine of the old version, as NVDA does until its restart. A new one loads the new engine.
+powershell -NoProfile -ExecutionPolicy Bypass -File ci\rates.ps1; if ($LASTEXITCODE) { throw 'the rate has no effect' }
