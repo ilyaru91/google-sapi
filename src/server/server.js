@@ -103,8 +103,8 @@ class Client {
   }
   frame(op, b) {
     if (op === 1) {
-      const { main, readers } = parse(b.toString('utf8'));
-      for (const v of new Set([main, ...readers.map(r => r.voice)].slice(0, MAX_ENGINES))) submit(v, { warm: true }, () => {}, () => {});
+      const { main, signs, readers } = parse(b.toString('utf8'));
+      for (const v of [...new Set([main, signs, ...readers.map(r => r.voice)])].slice(0, MAX_ENGINES)) submit(v, { warm: true }, () => {}, () => {});
     }
     else if (op === 2) {
       const n = b[12];

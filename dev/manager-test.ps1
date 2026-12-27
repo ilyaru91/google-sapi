@@ -52,6 +52,7 @@ try {
     Click use; "context was lost by the test: $lost"; Auto 'Hebrew becomes the main voice'
     Pick "${B}:dfc"; "Russian button: '$((G assign).Text)'"; Click assign; Auto 'Russian removed'
     Click assign; (G auto).Checked = $false; Auto 'off'; (G auto).Checked = $true; Auto 'on again'
+    Pick "${B}:dfc"; (G signs).Checked = $true; Pump; Auto 'Russian reads signs'; (G signs).Checked = $false; Pump; Auto 'signs back to the main voice'; "main can be unchecked: $((G signs).Enabled)"
     function Packages { [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.PackagesWindow'), $any, $null, @(,$cat), $null) }
     $pw = Packages; $s = G search $pw; $pl = G packages $pw
     foreach ($q in 'иврит', 'русский', 'en-US', 'zzzz') { $s.Text = $q; "search '$q': $($pl.Items.Count), '$($pl.SelectedItem)', download $((G get $pw).Enabled), delete $((G drop $pw).Enabled)" }; $s.Text = ''

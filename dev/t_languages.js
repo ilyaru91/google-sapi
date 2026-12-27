@@ -21,6 +21,8 @@ const cases = [
 for (const [t, want] of cases) assert.equal(show(t), want);
 assert.equal(show('Привет hello', R), 'r:Привет hello');                             // switched off
 assert.equal(show('שלום Привет', `${H}|Cyrl=${R}|Hebr=x:y|Nope=${E}|=|`), 'x+:שלום / r:Привет');
+assert.equal(show('Привет 50% hello, 7 & мир', `${R}|Zsym=${H}|Cyrl=${R}|Hebr=${H}|Latn=${E}`), 'r+:Привет / h+:50% / e:hello, / h+:7 & / r:мир');   // another voice for signs
+assert.equal(show('Привет 5', `${R}|Zsym=${E}`), 'r+:Привет / e:5'); assert.equal(show('5, ...', `${R}|Zsym=${E}`), 'e:5, ...');
 const J = 'j:a', Z = 'z:a';
 assert.equal(show('漢字かな', `${R}|Jpan=${J}|Hani=${Z}`), 'j:漢字かな');
 let t0 = performance.now(); byLanguage('Привет hello שלום '.repeat(20000), parse(all)); console.log('division ok; 360 000 characters in', performance.now() - t0 | 0, 'ms');

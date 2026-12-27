@@ -88,6 +88,7 @@ namespace GoogleSapi.Manager
             "Сделать &основным голосом", "&Use as main voice", "הג&דרה כקול הראשי",
             "&Прослушать", "&Play sample", "&נגינת דוגמה",
             "&Включить в переключение: {0}", "Use &for {0}", "שי&מוש עבור: {0}",
+            "&Читать числа и знаки этим голосом", "Read &numbers and signs with this voice", "קריאת מספרים וסימנים &בקול הזה",
             "&Автоматически переключать языки", "&Automatically switch languages", "החלפת שפות &אוטומטית",
             "Пак&еты голосов", "Voice pac&kages", "&חבילות קולות",
             "Пакеты голосов", "Voice packages", "חבילות קולות",
@@ -122,7 +123,8 @@ namespace GoogleSapi.Manager
 
             // Switching
             "Автопереключение выключено. Всё читает основной голос.", "Automatic switching is off. The main voice reads everything.", "ההחלפה האוטומטית כבויה. הקול הראשי קורא הכול.",
-            "Автопереключение включено. {0}. Цифры, знаки и всё остальное читает основной голос.", "Automatic switching is on. {0}. The main voice reads digits, signs and everything else.", "ההחלפה האוטומטית פועלת. {0}. הקול הראשי קורא ספרות, סימנים וכל השאר.",
+            "Автопереключение включено. {0}. Остальное читает основной голос.", "Automatic switching is on. {0}. The main voice reads everything else.", "ההחלפה האוטומטית פועלת. {0}. הקול הראשי קורא את כל השאר.",
+            "Числа и знаки", "Numbers and signs", "מספרים וסימנים",
             "Автопереключение включено, но скачан только один алфавит. Скачайте пакет другого языка.", "Automatic switching is on, but only one alphabet is downloaded. Download a package for another language.", "ההחלפה האוטומטית פועלת, אבל הורד רק אלפבית אחד. יש להוריד חבילה של שפה נוספת.",
             "{0}: выбран {1}. Автопереключение сейчас выключено.", "{0}: {1} chosen. Automatic switching is off now.", "{0}: נבחר {1}. ההחלפה האוטומטית כבויה כרגע.",
             "{0}: теперь читает {1}.", "{0}: now read by {1}.", "{0}: מעכשיו קורא {1}.",
