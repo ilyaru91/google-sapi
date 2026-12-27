@@ -155,6 +155,8 @@ class Client {
       u.job = null;
       // A broken or deleted extra voice must not silence the text: the main one reads it.
       if (error && piece.voice !== u.main && !samples) { piece.voice = u.main; u.next--; this.advance(u); return; }
+      // A lone sign the engine cannot pronounce must not silence the rest.
+      if (error && !samples && u.pieces.length > 1 && !/[\p{L}\p{N}]/u.test(piece.text)) { this.advance(u); return; }
       if (error) { this.current = null; this.send(4, u.seq, Buffer.from(error, 'utf8')); return; }
       u.samples += samples || 0;
       this.advance(u);

@@ -40,7 +40,7 @@ namespace GoogleSapi.Manager
         public string Id, Name, Language, Gender;
         public int Lcid;
         public Package Package;
-        public override string ToString() { return Name; }
+        public override string ToString() { return L.Language(Language) + ", " + Name; }
     }
 
     sealed class Catalog

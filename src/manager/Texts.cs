@@ -83,13 +83,12 @@ namespace GoogleSapi.Manager
             "Голоса Google для SAPI 5", "Google Voices for SAPI 5", "קולות Google עבור SAPI 5",
 
             // The window
-            "&Язык", "&Language", "&שפה",
-            "&Голос", "&Voice", "&קול",
+            "Основной &голос", "Main &voice", "ה&קול הראשי",
             "Говорить &этим голосом", "&Use this voice", "&דיבור בקול הזה",
             "&Прослушать", "&Play sample", "&נגינת דוגמה",
-            "Поставить &в автопереключение", "Add to automatic s&witching", "&הוספה להחלפה האוטומטית",
+            "Доба&вить или сменить голос", "Add or c&hange voice", "&הוספה או החלפה של קול",
             "&Автоматически переключать языки", "&Automatically switch languages", "החלפת שפות &אוטומטית",
-            "&Кто что читает", "W&ho reads what", "&מי קורא מה",
+            "Список автоперек&лючения", "Auto-s&witch list", "רשי&מת ההחלפה האוטומטית",
             "У&брать из автопереключения", "&Remove from automatic switching", "הס&רה מההחלפה האוטומטית",
             "П&оиск пакетов: язык или название, например ru или иврит", "&Search packages: language or name, for example en or Hebrew", "&חיפוש חבילות: שפה או שם, למשל he או רוסית",
             "&Только скачанные", "&Only downloaded", "הצ&גת חבילות שהורדו בלבד",
@@ -106,7 +105,6 @@ namespace GoogleSapi.Manager
             "{0}, {1:0.0} МБ, скачан, голосов {2}", "{0}, {1:0.0} MB, downloaded, voices: {2}", "{0}, {1:0.0} מ\"ב, הורדה, קולות: {2}",
             "{0}, {1:0.0} МБ, не скачан, голосов {2}", "{0}, {1:0.0} MB, not downloaded, voices: {2}", "{0}, {1:0.0} מ\"ב, לא הורדה, קולות: {2}",
             "{0}: {1}, {2}", "{0}: {1}, {2}", "{0}: {1}, {2}",
-            "{0}: {1}, {2}, основной голос", "{0}: {1}, {2}, main voice", "{0}: {1}, {2}, הקול הראשי",
 
             // Results
             "Сейчас Google TTS говорит голосом: {0}, {1}.", "Google TTS now speaks with: {0}, {1}.", "Google TTS מדבר עכשיו בקול: {0}, {1}.",
@@ -120,10 +118,10 @@ namespace GoogleSapi.Manager
 
             // Switching
             "Автопереключение выключено. Всё читает основной голос.", "Automatic switching is off. The main voice reads everything.", "ההחלפה האוטומטית כבויה. הקול הראשי קורא הכול.",
-            "Автопереключение включено. Голосов: {0}, они в списке «Кто что читает».", "Automatic switching is on. Voices: {0}, see the list \"Who reads what\".", "ההחלפה האוטומטית פועלת. קולות: {0}, הם מופיעים ברשימה \"מי קורא מה\".",
+            "Автопереключение включено. Голосов в списке: {0}. Цифры, знаки и всё остальное читает основной голос.", "Automatic switching is on. Voices in the list: {0}. The main voice reads digits, signs and everything else.", "ההחלפה האוטומטית פועלת. קולות ברשימה: {0}. הקול הראשי קורא ספרות, סימנים וכל השאר.",
             "Автопереключение включено, но скачан только один алфавит. Скачайте пакет другого языка.", "Automatic switching is on, but only one alphabet is downloaded. Download a package for another language.", "ההחלפה האוטומטית פועלת, אבל הורד רק אלפבית אחד. יש להוריד חבילה של שפה נוספת.",
-            "Этот язык пишут разными буквами, автопереключение для него не работает.", "This language is written in several alphabets, automatic switching does not work for it.", "השפה הזאת נכתבת בכמה אלפביתים, ולכן ההחלפה האוטומטית אינה פועלת עבורה.",
-            "{0}: это читает основной голос. Чтобы его сменить, нажмите «Говорить этим голосом».", "{0}: read by the main voice. To change it, press \"Use this voice\".", "{0}: נקרא בידי הקול הראשי. כדי להחליף אותו יש ללחוץ על \"דיבור בקול הזה\".",
+            "Нет голосов с другим алфавитом. Скачайте пакет другого языка.", "There are no voices for another alphabet. Download a package for another language.", "אין קולות לאלפבית אחר. יש להוריד חבילה של שפה נוספת.",
+            "{0}: выбран {1}. Автопереключение сейчас выключено.", "{0}: {1} chosen. Automatic switching is off now.", "{0}: נבחר {1}. ההחלפה האוטומטית כבויה כרגע.",
             "{0}: теперь читает {1}.", "{0}: now read by {1}.", "{0}: מעכשיו קורא {1}.",
             "{0}: теперь это достаётся основному голосу.", "{0}: now left to the main voice.", "{0}: מעכשיו באחריות הקול הראשי.",
 

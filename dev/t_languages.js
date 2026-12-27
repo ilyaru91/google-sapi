@@ -5,11 +5,17 @@ const show = (t, spec = all) => { const p = byLanguage(t, parse(spec)); assert.e
 const cases = [
   ['Привет, мир 2024.', 'r:Привет, мир 2024.'],
   ['Открой файл README и нажми OK.', 'r+:Открой файл / e+:README / r+:и нажми / e:OK.'],
-  ['Windows 11 установлена', 'e+:Windows 11 / r:установлена'],
-  ['12 «Hello»', 'e:12 «Hello»'],
+  ['Windows 11 установлена', 'e+:Windows / r:11 установлена'],
+  ['12 «Hello»', 'r+:12 « / e:Hello»'],
   ['Слово שָׁלוֹם значит «мир», hello.', 'r+:Слово / h+:שָׁלוֹם / r:значит «мир», / e:hello.'],
   ['PDF-файл', 'e+:PDF- / r:файл'],
   ['Cтол', 'r:Cтол'],                                  // the first letter is Latin
+  ['Hello, world! OK?', 'e:Hello, world! OK?'],      // commas and stops stay with their phrase
+  ['It is -3.5 now', 'e+:It is / r+:-3.5 / e:now'], ['at 12:30, ok', 'e+:at / r:12:30, / e:ok'],
+  ['MP3 and 3.5km', 'e:MP3 and 3.5km'],              // digits inside a word belong to it
+  ['up 50% today', 'e+:up / r+:50% / e:today'], ['a $5 & b', 'e+:a / r+:$5 & / e:b'], ['me@site.com', 'e+:me / r+:@ / e:site.com'],
+  ['בשנת ב-2024 שלום', 'h+:בשנת ב- / r+:2024 / h:שלום'], ['hi 😀 hi', 'e+:hi / r+:😀 / e:hi'],
+  ['it’s `ok`', 'e:it’s `ok`'], ['COVID ١٢', 'e:COVID ١٢'],
   ['123, 45!', 'r:123, 45!'], ['', 'r:'], ['Ωmega αβγ', 'e+:Ωmega / r:αβγ'],
 ];
 for (const [t, want] of cases) assert.equal(show(t), want);

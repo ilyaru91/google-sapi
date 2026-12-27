@@ -77,20 +77,13 @@ namespace GoogleSapi.Manager
         }
     }
 
-    sealed class Language
-    {
-        public string Code, Name;
-        public override string ToString() { return Name; }
-    }
-
     sealed class Window : Form
     {
         readonly Catalog catalog;
-        readonly ComboBox language = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
         readonly ComboBox voice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
         readonly CheckBox auto = new CheckBox { Text = L.T("&Автоматически переключать языки"), AutoSize = true };
         readonly ListBox readers = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
-        readonly Button assign = Make(L.T("Поставить &в автопереключение")), dismiss = Make(L.T("У&брать из автопереключения"));
+        readonly Button change = Make(L.T("Доба&вить или сменить голос")), dismiss = Make(L.T("У&брать из автопереключения"));
         readonly TextBox search = new TextBox { Dock = DockStyle.Fill, MaxLength = 100 };
         readonly CheckBox onlyLocal = new CheckBox { Text = L.T("&Только скачанные"), AutoSize = true };
         readonly ListBox packages = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
@@ -126,23 +119,21 @@ namespace GoogleSapi.Manager
             StartPosition = FormStartPosition.CenterScreen;
 
             // Order of creation is the order of Tab, and a label names the field after it.
-            var choice = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, AutoSize = true, Margin = new Padding(0) };
+            var choice = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, AutoSize = true, Margin = new Padding(0) };
             choice.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            choice.Controls.Add(Caption(L.T("&Язык")), 0, 0);
-            choice.Controls.Add(language, 0, 1);
-            choice.Controls.Add(Caption(L.T("&Голос")), 0, 2);
-            choice.Controls.Add(voice, 0, 3);
+            choice.Controls.Add(Caption(L.T("Основной &голос")), 0, 0);
+            choice.Controls.Add(voice, 0, 1);
 
             var grid = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 11, Padding = new Padding(10) };
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             grid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             for (int i = 0; i < 11; i++) grid.RowStyles.Add(i == 8 ? new RowStyle(SizeType.Percent, 100) : new RowStyle(SizeType.AutoSize));
             grid.Controls.Add(choice, 0, 0);
-            grid.Controls.Add(Column(use, play, assign), 1, 0);
+            grid.Controls.Add(Column(use, play), 1, 0);
             grid.Controls.Add(auto, 0, 1);
-            grid.Controls.Add(Caption(L.T("&Кто что читает")), 0, 2);
+            grid.Controls.Add(Caption(L.T("Список автоперек&лючения")), 0, 2);
             grid.Controls.Add(readers, 0, 3);
-            grid.Controls.Add(Column(dismiss), 1, 3);
+            grid.Controls.Add(Column(change, dismiss), 1, 3);
             grid.Controls.Add(Caption(L.T("П&оиск пакетов: язык или название, например ru или иврит")), 0, 4);
             grid.Controls.Add(search, 0, 5);
             grid.Controls.Add(onlyLocal, 0, 6);
@@ -162,11 +153,10 @@ namespace GoogleSapi.Manager
             Controls.Add(grid);
             CancelButton = close;
 
-            language.SelectedIndexChanged += delegate { if (!filling) FillVoices(null); };
             voice.SelectedIndexChanged += delegate { if (!filling) Buttons(); };
             use.Click += delegate { UseVoice(); };
             play.Click += delegate { var v = Chosen; Run(voice, "", () => { Core.Sample(v, Phrase(v), false); return L.T("Образец проигран."); }); };
-            assign.Click += delegate { Assign(); };
+            change.Click += delegate { ShowVoices(); };
             auto.CheckedChanged += delegate { if (!filling) Toggle(); };
             readers.SelectedIndexChanged += delegate { if (!filling) Buttons(); };
             dismiss.Click += delegate { Dismiss(); };
@@ -189,7 +179,7 @@ namespace GoogleSapi.Manager
                 Say(L.T(downloading ? "Отменяю скачивание." : "Подождите, действие ещё выполняется."));
             };
             var now = Core.Selected(catalog);
-            FillChoice(now);
+            FillVoices(now);
             FillReaders();
             FillPackages(now == null ? null : now.Package);
             status.Text = news ?? (now == null ? L.T("Скачайте пакет голосов, чтобы голос Google TTS появился в программах.") : Speaking(now));
@@ -205,46 +195,29 @@ namespace GoogleSapi.Manager
         static string LanguageName(string code) { return L.Language(code); }
         static string Speaking(Voice v) { return L.F("Сейчас Google TTS говорит голосом: {0}, {1}.", v.Name, LanguageName(v.Language)); }
 
-        void FillChoice(Voice keep)
-        {
-            var before = language.SelectedItem as Language;
-            string code = keep != null ? keep.Language : before != null ? before.Code : null;
-            filling = true;
-            language.Items.Clear();
-            foreach (var l in catalog.Voices.Where(v => v.Package.OnDisk).Select(v => v.Language).Distinct()
-                .Select(x => new Language { Code = x, Name = LanguageName(x) }).OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase))
-            {
-                language.Items.Add(l);
-                if (l.Code == code) language.SelectedItem = l;
-            }
-            if (language.SelectedIndex < 0 && language.Items.Count > 0) language.SelectedIndex = 0;
-            filling = false;
-            FillVoices(keep);
-        }
-
         void FillVoices(Voice keep)
         {
-            var l = language.SelectedItem as Language;
             var now = Core.Selected(catalog);
             filling = true;
             voice.Items.Clear();
-            if (l != null)
-            {
-                foreach (var v in catalog.Voices) if (v.Package.OnDisk && v.Language == l.Code) voice.Items.Add(v);
-                if (keep != null && voice.Items.Contains(keep)) voice.SelectedItem = keep;
-                else if (now != null && voice.Items.Contains(now)) voice.SelectedItem = now;
-                else voice.SelectedIndex = 0;
-            }
+            voice.Items.AddRange(Sorted(catalog.Voices.Where(v => v.Package.OnDisk)).ToArray());
+            if (keep != null && voice.Items.Contains(keep)) voice.SelectedItem = keep;
+            else if (now != null && voice.Items.Contains(now)) voice.SelectedItem = now;
+            else if (voice.Items.Count > 0) voice.SelectedIndex = 0;
             filling = false;
             Buttons();
+        }
+
+        static IEnumerable<Voice> Sorted(IEnumerable<Voice> voices)
+        {
+            return voices.OrderBy(v => LanguageName(v.Language), StringComparer.CurrentCultureIgnoreCase).ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase);
         }
 
         sealed class Reader
         {
             public string Code;
             public Voice Voice;
-            public bool Main;
-            public override string ToString() { return L.F(Main ? "{0}: {1}, {2}, основной голос" : "{0}: {1}, {2}", Alphabets.Name(Code), Voice.Name, LanguageName(Voice.Language)); }
+            public override string ToString() { return L.F("{0}: {1}, {2}", Alphabets.Name(Code), Voice.Name, LanguageName(Voice.Language)); }
         }
 
         void FillReaders()
@@ -255,10 +228,11 @@ namespace GoogleSapi.Manager
             filling = true;
             auto.Checked = s.On;
             readers.Items.Clear();
-            if (s.On && now != null)
-                foreach (var r in s.Readers.OrderByDescending(r => r.Value == now))
+            // Shown also while switching is off. The main voice has its own field above.
+            if (now != null)
+                foreach (var r in s.Readers.Where(r => r.Value != now))
                 {
-                    var item = new Reader { Code = r.Key, Voice = r.Value, Main = r.Value == now };
+                    var item = new Reader { Code = r.Key, Voice = r.Value };
                     readers.Items.Add(item);
                     if (before != null && before.Code == r.Key) readers.SelectedItem = item;
                 }
@@ -274,9 +248,10 @@ namespace GoogleSapi.Manager
             var s = Core.ReadSwitching(catalog);
             s.On = auto.Checked;
             s.SetMain(null, now);
-            if (s.On && s.Readers.Count < 2) s.Fill(catalog);
+            Func<int> others = () => s.Readers.Values.Count(v => v != now);
+            if (s.On && others() == 0) s.Fill(catalog);
             Store(now, s, !s.On ? L.T("Автопереключение выключено. Всё читает основной голос.")
-                : s.Readers.Count > 1 ? L.F("Автопереключение включено. Голосов: {0}, они в списке «Кто что читает».", s.Readers.Count)
+                : others() > 0 ? L.F("Автопереключение включено. Голосов в списке: {0}. Цифры, знаки и всё остальное читает основной голос.", others())
                 : L.T("Автопереключение включено, но скачан только один алфавит. Скачайте пакет другого языка."));
         }
 
@@ -288,22 +263,49 @@ namespace GoogleSapi.Manager
             Say(done);
         }
 
-        void Assign()
+        /// <summary>Languages and their voices as a menu. The alphabet of the main voice is not offered: it always reads that itself.</summary>
+        ContextMenu VoiceMenu()
         {
-            var v = Chosen;
+            string own = Alphabets.Of(Core.Selected(catalog));
+            var s = Core.ReadSwitching(catalog);
+            var menu = new ContextMenu { RightToLeft = RightToLeft };
+            foreach (var group in Sorted(catalog.Voices.Where(v => v.Package.OnDisk && Alphabets.Of(v) != "" && Alphabets.Of(v) != own)).GroupBy(v => v.Language))
+            {
+                var branch = menu.MenuItems.Add(LanguageName(group.Key));
+                foreach (var v in group)
+                {
+                    var picked = v;
+                    branch.MenuItems.Add(new MenuItem(v.Name, delegate { Assign(picked); }) { Checked = s.Readers.ContainsValue(v), RadioCheck = true });
+                }
+            }
+            return menu;
+        }
+
+        void ShowVoices()
+        {
+            if (Core.Selected(catalog) == null) return;
+            var menu = VoiceMenu();
+            if (menu.MenuItems.Count == 0) Say(L.T("Нет голосов с другим алфавитом. Скачайте пакет другого языка."));
+            else menu.Show(change, new Point(0, change.Height));
+        }
+
+        void Assign(Voice v)
+        {
             var now = Core.Selected(catalog);
             string code = Alphabets.Of(v);
-            if (code == "") { Say(L.T("Этот язык пишут разными буквами, автопереключение для него не работает.")); return; }
-            if (v == now || code == Alphabets.Of(now)) { Say(L.F("{0}: это читает основной голос. Чтобы его сменить, нажмите «Говорить этим голосом».", Alphabets.Name(code))); return; }
-            Run(voice, "", () =>
+            Run(readers, "", () =>
             {
                 try { Core.Sample(v, "1", true); }
                 catch (Exception e) { return L.F("Голос не говорит, ничего не изменено. {0}", e.Message); }
                 var s = Core.ReadSwitching(catalog);
                 s.Readers[code] = v;
                 Core.Save(now, s);
-                return L.F("{0}: теперь читает {1}.", Alphabets.Name(code), v.Name);
-            }, FillReaders);
+                return L.F(s.On ? "{0}: теперь читает {1}." : "{0}: выбран {1}. Автопереключение сейчас выключено.", Alphabets.Name(code), v.Name);
+            }, () =>
+            {
+                FillReaders();
+                foreach (Reader r in readers.Items) if (r.Code == code) { readers.SelectedItem = r; break; }
+            });
         }
 
         void Dismiss()
@@ -338,11 +340,9 @@ namespace GoogleSapi.Manager
         {
             update.Enabled = tongue.Enabled = !busy;
             use.Enabled = play.Enabled = !busy && Chosen != null;
-            assign.Enabled = !busy && Chosen != null && auto.Checked;
-            auto.Enabled = !busy && language.Items.Count > 0;
-            readers.Enabled = auto.Checked;
-            var r = readers.SelectedItem as Reader;
-            dismiss.Enabled = !busy && r != null && !r.Main;
+            change.Enabled = !busy && voice.Items.Count > 0;
+            auto.Enabled = !busy && voice.Items.Count > 0;
+            dismiss.Enabled = !busy && readers.SelectedItem != null;
             get.Enabled = !busy && Current != null && !Current.OnDisk;
             drop.Enabled = !busy && Current != null && Current.OnDisk;
         }
@@ -476,8 +476,8 @@ namespace GoogleSapi.Manager
                 return L.T("Пакет скачан и проверен. Выберите голос в начале окна.");
             }, () =>
             {
-                // Offer the new voices at the top, the choice itself is left to the user.
-                FillChoice(package.OnDisk ? package.Voices[0] : Chosen);
+                // The new voices join the list at the top, the choice itself is left to the user.
+                FillVoices(Chosen);
                 var s = Core.ReadSwitching(catalog);
                 var now = Core.Selected(catalog);
                 string code = Alphabets.Of(package.Voices[0]);
@@ -508,7 +508,7 @@ namespace GoogleSapi.Manager
                 if (!Core.Elevate(Application.ExecutablePath, "--remove", p.Id)) return L.T("Отменено: права администратора не даны.");
                 var left = Core.Selected(catalog);
                 return L.F("Пакет удалён. {0}", left == null ? L.T("Голосов больше нет.") : Speaking(left));
-            }, () => { FillChoice(Core.Selected(catalog)); FillReaders(); FillPackages(p); });
+            }, () => { FillVoices(Core.Selected(catalog)); FillReaders(); FillPackages(p); });
         }
     }
 }

@@ -5,7 +5,11 @@ const LETTERS = {
   Hani: /\p{Script=Hani}/u, Jpan: /[\p{Script=Hira}\p{Script=Kana}\p{Script=Hani}ー]/u, Kore: /[\p{Script=Hang}\p{Script=Hani}]/u,
 };
 for (const s of 'Latn Cyrl Hebr Arab Deva Grek Thai Beng Guru Gujr Orya Taml Telu Knda Mlym Sinh Khmr Olck'.split(' ')) LETTERS[s] = new RegExp(`\\p{Script=${s}}`, 'u');
-const WORD = /[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’׳״]*/gu;
+// A number with its minus, point and colon; a word; signs that are read aloud. Commas, full stops, quotes and the like
+// are not here: they are not spoken but shape the melody of the phrase they stand in, so they stay with it.
+const TOKEN = /(?:(?<![^\s(])[-−])?\d+(?:[.,:]\d+)*[\p{L}\p{M}\p{N}'’׳״]*|[\p{L}\p{M}\p{N}][\p{L}\p{M}\p{N}'’׳״]*|[\p{Sc}\p{Sm}\p{So}%‰&@#*\/\\_§^]+/gu;
+// The main voice reads these when there are no letters beside them. Digits of other scripts are not here: it may not know them.
+const COMMON = /[0-9\p{Nl}\p{No}\p{Sc}\p{Sm}\p{So}%‰&@#*\/\\_§^]/u;
 // Between two languages a pause belongs only where the text has one.
 const PAUSE = /[.!?…,;:)\]}—–\n。！？，、׃][\s"'»”)\]]*$/u;
 
@@ -19,7 +23,7 @@ function parse(spec) {
   return { main, readers };
 }
 
-/** The voice for one word: whoever can read most of its letters. Null: no letters, goes along with its neighbours. */
+/** The voice for one token: whoever can read most of its letters, the main one for numbers and signs. Null: goes along with its neighbours. */
 function reader(word, now, { main, readers }) {
   const votes = new Map();
   for (const c of word) {
@@ -31,7 +35,7 @@ function reader(word, now, { main, readers }) {
   }
   let best = null;
   for (const [v, n] of votes) if (!best || n > votes.get(best)) best = v;
-  return best;
+  return best || (COMMON.test(word) ? main : null);
 }
 
 /** Returns [{start, text, voice, joined}] covering the whole text. joined: the next part continues the same phrase. */
@@ -39,8 +43,8 @@ function byLanguage(text, voices) {
   if (!voices.readers.length) return [{ start: 0, text, voice: voices.main, joined: false }];
   const parts = [];
   let from = 0, now = null, m;
-  WORD.lastIndex = 0;
-  while ((m = WORD.exec(text))) {
+  TOKEN.lastIndex = 0;
+  while ((m = TOKEN.exec(text))) {
     const v = reader(m[0], now, voices);
     if (!v || v === now) continue;
     if (now) { parts.push({ start: from, text: text.slice(from, m.index), voice: now }); from = m.index; }

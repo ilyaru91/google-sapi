@@ -6,21 +6,23 @@ Installation
 2. At the end the voice manager opens. If there are no voices yet, find a package and press "Download package".
    Packages already downloaded by the NVDA add-on googleTtsForNvda are taken from the disk. The rest come
    from dl.google.com. Escape cancels a download.
-3. At the top of the window choose a language and a voice, then press "Use this voice".
+3. At the top of the window choose the main voice, then press "Use this voice".
 4. Restart NVDA, press NVDA+Ctrl+S, choose "Microsoft Speech API version 5", and in the speech settings
    choose the voice "Google TTS". It has the same name in other programs.
 
 Changing the voice
-Open the manager from the Start menu, choose a language and a voice, press "Use this voice".
+Open the manager from the Start menu, choose the main voice, press "Use this voice".
 All programs use it from the next phrase, without a restart. The choice is shared by the whole computer.
 After changing the language restart NVDA: it learns the language of a voice only when it starts.
 
 Automatic language switching
 Check "Automatically switch languages". Each alphabet is then read by its own voice, for example Cyrillic by
-a Russian one, Hebrew letters by a Hebrew one, Latin by an English one. The list "Who reads what" shows them.
-To use another voice there, choose it at the top and press "Add to automatic switching".
+a Russian one, Hebrew letters by a Hebrew one, Latin by an English one. The "Auto-switch list" shows them.
+To add or replace a voice there, press "Add or change voice" and pick a language and a voice in the menu.
+The list can be changed while switching is off and is kept.
 Languages with the same letters, such as English and French, cannot be told apart: one voice per alphabet.
-Digits and signs are read by the voice that spoke before them.
+Numbers and signs such as % or @ are read by the main voice. Commas and full stops only shape the melody of a phrase,
+so they stay with it. Digits inside a word, as in MP3, are read together with the word.
 Each extra language takes about 260 MB of memory and releases it after 10 minutes without use.
 Do not combine this with other automatic switching, for example in NVDA or the autoTTS add-on.
 
