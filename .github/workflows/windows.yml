@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        voice: ['ru-ru-x-multi:dfc', 'ru-ru-x-multi-seanet:dfc', 'he-il-x-multi-seanet:hea', 'en-us-x-multi', 'en-us-x-multi-seanet', 'en-us-x-news-lemonbalm', 'en-us-x-blueginger-lemonbalm', 'en-us-x-news-darwinnrio-lemonbalm', 'en-us-x-multi-locomel', 'fr-fr-x-multi:fra', 'fr-fr-x-multi-seanet:fra', 'fr-fr-x-multi-lemonbalm:fra', 'de-de-x-news-lemonbalm', 'en-in-x-news-lemonbalm']
+        voice: ['ru-ru-x-multi:dfc', 'ru-ru-x-multi-seanet:dfc', 'he-il-x-multi:hea', 'he-il-x-multi-seanet:hea', 'en-au-x-multi:afh', 'en-au-x-multi-seanet:afh']
     steps:
       - uses: actions/checkout@v4
       - shell: bash
@@ -22,7 +22,4 @@ jobs:
           for(const p of l)if(want.has(p.id)&&p.dependentVoiceId)want.add(p.dependentVoiceId);
           for(const p of l)if(want.has(p.id))console.log(p.id,p.url,p.sha256Checksum)' > list
           while read i u s; do curl -sSfL "$u" -o v/$i.zvoice; echo "$s *v/$i.zvoice" | sha256sum -c -; done < list
-          for e in 20260917.1 20261110.1; do timeout 90 node ci/engines.js v "$VOICE" e/$e || echo "$VOICE $e EXIT $?"; done
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: 'wav-${{ strategy.job-index }}', path: wav, if-no-files-found: ignore }
+          node ci/race-all.js "$VOICE"
