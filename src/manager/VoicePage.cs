@@ -18,7 +18,7 @@ namespace GoogleSapi.Manager
         // The middle is the normal rate. Screen readers read these numbers as they are.
         readonly TrackBar rate = new TrackBar { Dock = DockStyle.Fill, Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10, TickFrequency = 10, Value = Switching.NormalRate };
         readonly CheckBox signs = new CheckBox { Text = L.T("&Читать числа и знаки этим голосом"), AutoSize = true };
-        readonly Button use = Make(L.T("Сделать &основным голосом")), assign = Make(""), play = Make(L.T("&Прослушать"));
+        readonly Button use = Make(L.T("Сделать &основным голосом")), assign = Make(""), first = Make(""), play = Make(L.T("&Прослушать"));
         bool filling;
 
         TabPage VoicePage()
@@ -34,7 +34,7 @@ namespace GoogleSapi.Manager
             choice.Controls.Add(rate, 0, 5);
             var grid = Table(2, 4, 3);
             grid.Controls.Add(choice, 0, 0);
-            grid.Controls.Add(Column(use, assign, play), 1, 0);
+            grid.Controls.Add(Column(use, assign, first, play), 1, 0);
             grid.Controls.Add(signs, 0, 1);
             grid.SetColumnSpan(signs, 2);
             grid.Controls.Add(auto, 0, 2);
@@ -45,6 +45,7 @@ namespace GoogleSapi.Manager
             rate.ValueChanged += delegate { if (!filling) SaveRate(); };
             use.Click += delegate { UseVoice(); };
             assign.Click += delegate { Assign(); };
+            first.Click += delegate { MakeFirst(); };
             play.Click += delegate { var v = Chosen; int speed = rate.Value; Run(voice, "", () => { Core.Sample(v, Phrase(v), false, speed); return L.T("Образец проигран."); }); };
             signs.CheckedChanged += delegate { if (!filling) AssignSigns(); };
             auto.CheckedChanged += delegate { if (!filling) Toggle(); };
@@ -71,8 +72,8 @@ namespace GoogleSapi.Manager
         {
             string text = LanguageName(code);
             if (now != null && now.Language == code) text = L.F("{0}, основной голос: {1}", text, now.Name);
-            foreach (var r in s.Readers)
-                if (r.Value != now && r.Value.Language == code) text = L.F("{0}, {1}: {2}", text, Alphabets.Name(r.Key), r.Value.Name);
+            foreach (var v in s.Reading)
+                if (v != now && v.Language == code) text = L.F(s.Readers.ContainsValue(v) && s.Shared(Alphabets.Of(v)) ? "{0}, {1}, если язык непонятен: {2}" : "{0}, {1}: {2}", text, Alphabets.Name(Alphabets.Of(v)), v.Name);
             if (s.Signs != null && s.Signs.Language == code) text = L.F("{0}, {1}: {2}", text, L.T("Числа и знаки"), s.Signs.Name);
             return text == LanguageName(code) ? L.F("{0}, не используется", text) : text;
         }
@@ -108,7 +109,7 @@ namespace GoogleSapi.Manager
                 foreach (var v in catalog.Voices) if (v.Package.OnDisk && v.Language == l.Code) voice.Items.Add(v);
                 // Start on the voice this language already uses.
                 var s = Core.ReadSwitching(catalog);
-                var used = now != null && now.Language == l.Code ? now : s.Readers.Values.Concat(new[] { s.Signs }).FirstOrDefault(v => v != null && v.Language == l.Code);
+                var used = now != null && now.Language == l.Code ? now : s.Reading.Concat(new[] { s.Signs }).FirstOrDefault(v => v != null && v.Language == l.Code);
                 if (keep != null && voice.Items.Contains(keep)) voice.SelectedItem = keep;
                 else if (used != null && voice.Items.Contains(used)) voice.SelectedItem = used;
                 else voice.SelectedIndex = 0;
@@ -135,13 +136,17 @@ namespace GoogleSapi.Manager
             rate.Enabled = !busy && v != null && now != null;
             // Stays enabled while busy, otherwise the focus would leave it.
             signs.Enabled = v != null && now != null && !(v == now && reader == now);
-            // The main voice always reads its own alphabet.
-            assign.Enabled = !busy && now != null && code != "" && code != Alphabets.Of(now);
+            // The main voice always reads its own alphabet, alone or together with voices of other languages.
+            assign.Enabled = !busy && now != null && code != "" && (code != Alphabets.Of(now) || Alphabets.Differ(v, now));
+            // Only where there is a choice: a voice that shares its alphabet, but not with the main one, which is always the first.
+            first.Visible = v != null && now != null && Assigned(v) && s.Shared(code) && s.Readers[code] != now;
+            first.Enabled = !busy && first.Visible && s.Readers[code] != v;
+            first.Text = L.F("Если язык &непонятен, читает этот: {0}", code != "" ? Alphabets.Name(code) : "");
             assign.Text = L.F(Assigned(v) ? "У&брать из переключения: {0}" : "&Включить в переключение: {0}", code != "" ? Alphabets.Name(code) : v != null ? LanguageName(v.Language) : "");
         }
 
         /// <summary>Whether this voice already reads its alphabet beside the main one.</summary>
-        bool Assigned(Voice v) { return v != null && v != Core.Selected(catalog) && Core.ReadSwitching(catalog).Readers.ContainsValue(v); }
+        bool Assigned(Voice v) { return v != null && v != Core.Selected(catalog) && Core.ReadSwitching(catalog).Reading.Contains(v); }
 
         void Toggle()
         {
@@ -150,12 +155,12 @@ namespace GoogleSapi.Manager
             var s = Core.ReadSwitching(catalog);
             s.On = auto.Checked;
             s.SetMain(null, now);
-            Func<List<string>> others = () => s.Readers.Where(r => r.Value != now).Select(r => Alphabets.Name(r.Key) + ": " + r.Value.Name).ToList();
+            Func<List<string>> others = () => s.Reading.Where(v => v != now).Select(v => Alphabets.Name(Alphabets.Of(v)) + ": " + v.Name).ToList();
             string signsBy = L.T("Числа и знаки") + ": " + (s.Signs ?? now).Name;
             if (s.On && others().Count == 0) s.Fill(catalog);
             Store(now, s, !s.On ? L.T("Автопереключение выключено. Всё читает основной голос.")
                 : others().Count > 0 || s.Signs != null ? L.F("Автопереключение включено. {0}. Остальное читает основной голос.", string.Join("; ", others().Concat(new[] { signsBy })))
-                : L.T("Автопереключение включено, но скачан только один алфавит. Скачайте пакет другого языка."));
+                : L.T("Автопереключение включено, но читать может только основной голос. Скачайте пакет другого языка или включите его голос в переключение."));
         }
 
         void Store(Voice main, Switching s, string done)
@@ -174,8 +179,8 @@ namespace GoogleSapi.Manager
             if (Assigned(v))
             {
                 var s = Core.ReadSwitching(catalog);
-                s.Readers.Remove(code);
-                Store(now, s, L.F("{0}: теперь это достаётся основному голосу.", Alphabets.Name(code)));
+                s.Remove(v);
+                Store(now, s, s.Readers.ContainsKey(code) ? Readers(s, code) : L.F("{0}: теперь это достаётся основному голосу.", Alphabets.Name(code)));
                 return;
             }
             Run(voice, "", () =>
@@ -183,10 +188,27 @@ namespace GoogleSapi.Manager
                 try { Core.Sample(v, "1", true); }
                 catch (Exception e) { return L.F("Голос не говорит, ничего не изменено. {0}", e.Message); }
                 var s = Core.ReadSwitching(catalog);
-                s.Readers[code] = v;
+                s.Add(v);
                 Core.Save(now, s);
-                return L.F(s.On ? "{0}: теперь читает {1}." : "{0}: выбран {1}. Автопереключение сейчас выключено.", Alphabets.Name(code), v.Name);
+                return s.On && s.Shared(code) ? Readers(s, code) : L.F(s.On ? "{0}: теперь читает {1}." : "{0}: выбран {1}. Автопереключение сейчас выключено.", Alphabets.Name(code), v.Name);
             }, () => FillChoice(v));
+        }
+
+        /// <summary>Who reads an alphabet now.</summary>
+        static string Readers(Switching s, string code)
+        {
+            string names = string.Join(", ", s.Reading.Where(v => Alphabets.Of(v) == code).Select(v => v.Name));
+            return !s.Shared(code) ? L.F("{0}: теперь читает {1}.", Alphabets.Name(code), names)
+                : L.F("{0}: теперь читают {1}. Язык определяется по словам, а если он непонятен, читает {2}.", Alphabets.Name(code), names, s.Readers[code].Name);
+        }
+
+        void MakeFirst()
+        {
+            var v = Chosen;
+            var s = Core.ReadSwitching(catalog);
+            s.MakeFirst(v);
+            voice.Focus();                              // the button is about to go grey
+            Store(Core.Selected(catalog), s, Readers(s, Alphabets.Of(v)));
         }
 
         /// <summary>Works from the next phrase on, so a screen reader that speaks with this voice shows the new rate itself.</summary>

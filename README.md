@@ -34,7 +34,7 @@ A release needs the tag `v` + the `VERSION` in `build.sh` and the file `GoogleSa
 
 ## Rights
 
-- The speech engine comes from Chromium under the BSD 3-Clause license, Eigen inside it under Apache 2.0. The installer puts the texts into `licenses`.
+- The speech engine comes from Chromium under the BSD 3-Clause license, Eigen inside it under Apache 2.0. Languages with the same letters are told apart by [ELD](https://github.com/nitotm/efficient-language-detector-js), Apache 2.0, in `src/server/eld`. The installer puts the texts into `licenses`.
 - `voices.json`, the list of voices, was prepared by the developers of the NVDA add-on Google TTS For NVDA; see `VOICE_CATALOG_NOTICE.txt` in the `engine` folder.
 - The voices belong to Google. They are not in this repository or in the installer: the manager downloads them from Google's server.
 - Not affiliated with Google.

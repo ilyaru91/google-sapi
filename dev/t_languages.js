@@ -27,13 +27,30 @@ const P = parse(`${R}*75|Zsym=${H}*0|Cyrl=${R}*75|Hebr=${H}*0|Latn=${E}`); asser
 assert(Math.abs(P.rates.get(R) - Math.sqrt(3)) < 1e-9); assert.equal(P.rates.get(H), 1 / 3); assert(!P.rates.has(E));
 const J = 'j:a', Z = 'z:a';
 assert.equal(show('漢字かな', `${R}|Jpan=${J}|Hani=${Z}`), 'j:漢字かな');
+// Languages with the same letters. Until the recogniser is loaded, the first voice reads them.
+const F = 'fr-fr-x-multi:f', G = 'de-de-x-multi:g', U = 'uk-ua-x-multi:u', two = `${R}|Cyrl=${R}|Latn=${E}|Latn=${F}|Latn=${G}|Cyrl=${U}|Hebr=${H}`;
+const same = [
+  ['The house is big. La maison est grande. Das Haus ist sehr groß.', 'e:The house is big. / f:La maison est grande. / d:Das Haus ist sehr groß.'],
+  ['OK', 'e:OK'], ['Menu', 'e:Menu'], ['README.txt', 'e:README.txt'],
+  ['Il habite à Paris. Marie. Elle est très contente.', 'f:Il habite à Paris. Marie. Elle est très contente.'],   // a name goes along
+  ['Он прочитал книгу. Він учора прочитав цю книжку.', 'r:Он прочитал книгу. / u:Він учора прочитав цю книжку.'],
+  ['Їжак', 'u:Їжак'], ['Объект', 'r:Объект'],
+  ['Нажмите Enregistrer les modifications и ждите', 'r+:Нажмите / f+:Enregistrer les modifications / r:и ждите'],
+  ['He looked at me and said quietly: «Je ne veux pas partir demain matin», then he left.', 'e+:He looked at me and said quietly: « / f:Je ne veux pas partir demain matin», / e:then he left.'],
+];
+assert.equal(show(same[0][0], two), 'e:' + same[0][0]);
+const { prepare } = require('../src/server/detect.js');
 let t0 = performance.now(); byLanguage('Привет hello שלום '.repeat(20000), parse(all)); console.log('division ok; 360 000 characters in', performance.now() - t0 | 0, 'ms');
-if (!process.argv[2]) process.exit();
-process.env.VOICES = process.argv[2];
+prepare().then(() => {
+  for (const [t, want] of same) assert.equal(show(t, two), want);
+  t0 = performance.now(); byLanguage('The house is big. La maison est grande. '.repeat(9000), parse(two)); console.log('same letters ok; 360 000 characters in', performance.now() - t0 | 0, 'ms');
+  if (process.argv[2]) live();
+});
+if (process.argv[2]) process.env.VOICES = process.argv[2];
 const { start, connect } = require('./client.js'), { execFileSync } = require('child_process');
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const quiet = r => { const b = Buffer.concat(r.pcm); let run = 0, worst = 0, begun = false; for (let i = 0; i + 1 < b.length; i += 2) { if (Math.abs(b.readInt16LE(i)) < 150) run++; else { if (begun) worst = Math.max(worst, run); begun = true; run = 0; } } return worst / 24 | 0; };
-(async () => {
+async function live() {
   const { p, name } = start(60), c = await connect(name);
   const mem = l => console.log('memory MB', l, execFileSync('powershell', ['-NoProfile', '-c', `[int]((Get-Process -Id ${p.pid}).WorkingSet64/1MB)`]).toString().trim());
   await c.speak(R, 'раз'); mem('one language'); let t = performance.now(); c.warm(all); await wait(100);
@@ -51,4 +68,4 @@ const quiet = r => { const b = Buffer.concat(r.pcm); let run = 0, worst = 0, beg
   const broken = `${R}|Cyrl=${R}|Latn=en-us-x-multi:none`; r = await c.speak(broken, 'Слово hello конец'); console.log('extra voice missing: error', r.error, ', words', r.words.length, ', sound', r.bytes / 48 | 0, 'ms');
   assert(!r.error && r.bytes > 48000);
   p.kill(); console.log('ok'); process.exit();
-})();
+}

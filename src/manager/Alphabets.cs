@@ -50,6 +50,17 @@ namespace GoogleSapi.Manager
             string code;
             return ByLanguage.TryGetValue(v.Language.Split('-')[0], out code) ? code : "Latn";
         }
+
+        // Known to server\detect.js and told apart well enough. Bosnian and Croatian, Indonesian and Malay are the same to it.
+        const string Known = " bg ca cs da de en es et fi fr hr hu is it lt lv ms nl no pl pt ro ru sk sl sq sr sv tl tr uk ur ar vi ";
+        static string Told(Voice v)
+        {
+            string l = v.Language.Split('-')[0];
+            l = l == "nb" ? "no" : l == "fil" ? "tl" : l == "bs" ? "hr" : l == "id" ? "ms" : l;
+            return Known.Contains(" " + l + " ") ? l : "";
+        }
+        /// <summary>Whether two voices can share an alphabet: the words show which of the languages it is.</summary>
+        public static bool Differ(Voice a, Voice b) { return Of(a) == Of(b) && Told(a) != "" && Told(b) != "" && Told(a) != Told(b); }
     }
 
     /// <summary>Which voice reads which alphabet. Kept next to the chosen voice, where every program's engine reads it.</summary>
@@ -59,7 +70,49 @@ namespace GoogleSapi.Manager
         public bool On;
         /// <summary>Reads numbers and signs. Null: the main voice does.</summary>
         public Voice Signs;
+        /// <summary>For every alphabet the voice that reads it, and reads what is not clear if there are several.</summary>
         public readonly SortedDictionary<string, Voice> Readers = new SortedDictionary<string, Voice>(StringComparer.Ordinal);
+        /// <summary>Voices of other languages with an alphabet from Readers.</summary>
+        readonly List<Voice> more = new List<Voice>();
+        public IEnumerable<Voice> Reading { get { return Readers.Values.Concat(more); } }
+        public bool Shared(string code) { return more.Any(v => Alphabets.Of(v) == code); }
+
+        /// <summary>Takes a voice in: beside the others of its alphabet if the languages can be told apart, or else instead of them.</summary>
+        public void Add(Voice v)
+        {
+            string code = Alphabets.Of(v);
+            Voice first;
+            if (Readers.TryGetValue(code, out first) && Alphabets.Differ(first, v)) { more.RemoveAll(x => Alphabets.Of(x) == code && !Alphabets.Differ(x, v)); more.Add(v); }
+            else SetFirst(v);
+        }
+        public void Remove(Voice v)
+        {
+            string code = Alphabets.Of(v);
+            if (more.Remove(v) || !Readers.ContainsValue(v)) return;
+            Readers.Remove(code);
+            Promote(code);
+        }
+        /// <summary>The first voice changes places with this one.</summary>
+        public void MakeFirst(Voice v)
+        {
+            Voice before;
+            Readers.TryGetValue(Alphabets.Of(v), out before);
+            SetFirst(v);
+            if (before != null && Alphabets.Differ(before, v)) more.Add(before);
+        }
+        void SetFirst(Voice v)
+        {
+            string code = Alphabets.Of(v);
+            Readers[code] = v;
+            more.RemoveAll(x => Alphabets.Of(x) == code && !Alphabets.Differ(x, v));
+        }
+        void Promote(string code)
+        {
+            var next = more.FirstOrDefault(v => Alphabets.Of(v) == code);
+            if (next == null) return;
+            more.Remove(next);
+            Readers[code] = next;
+        }
 
         /// <summary>From 0 to 100, for voices that do not speak at the normal rate, whether they are in use or not. The scale is in server\languages.js.</summary>
         readonly Dictionary<string, int> rates = new Dictionary<string, int>();
@@ -83,7 +136,7 @@ namespace GoogleSapi.Manager
                 string part = item.Split('*')[0];
                 var v = c.Voices.FirstOrDefault(x => part.EndsWith("=" + x.Id, StringComparison.Ordinal));
                 if (v != null && part.StartsWith(SignsCode + "=", StringComparison.Ordinal)) s.Signs = v;
-                else if (v != null && Alphabets.Of(v) != "") s.Readers[Alphabets.Of(v)] = v;
+                else if (v != null && Alphabets.Of(v) != "") s.Add(v);
             }
             return s;
         }
@@ -92,7 +145,8 @@ namespace GoogleSapi.Manager
         public void SetMain(Voice before, Voice now)
         {
             if (before != null && Alphabets.Of(before) != "" && !Readers.ContainsKey(Alphabets.Of(before))) Readers[Alphabets.Of(before)] = before;
-            if (Alphabets.Of(now) != "") Readers[Alphabets.Of(now)] = now;
+            if (more.Contains(now)) MakeFirst(now);
+            else if (Alphabets.Of(now) != "") SetFirst(now);
             if (Signs == now) Signs = null;
         }
 
@@ -100,9 +154,11 @@ namespace GoogleSapi.Manager
         public void Repair(Catalog c)
         {
             if (Signs != null && !Signs.Package.OnDisk) Signs = null;
+            more.RemoveAll(v => !v.Package.OnDisk);
             foreach (string code in Readers.Keys.ToList())
             {
                 if (Readers[code].Package.OnDisk) continue;
+                if (Shared(code)) { Promote(code); continue; }
                 var other = Best(c, code);
                 if (other == null) Readers.Remove(code); else Readers[code] = other;
             }
@@ -127,7 +183,7 @@ namespace GoogleSapi.Manager
         {
             var codes = new List<int> { main.Lcid };
             if (On)
-                foreach (var v in new[] { main }.Concat(Readers.Values))
+                foreach (var v in new[] { main }.Concat(Reading))
                 {
                     codes.Add(v.Lcid);
                     try { codes.Add(CultureInfo.CreateSpecificCulture(v.Language.Split('-')[0]).LCID); } catch (CultureNotFoundException) { }
@@ -138,7 +194,7 @@ namespace GoogleSapi.Manager
         public void Write(RegistryKey key, Voice main)
         {
             key.SetValue("Auto", On ? "1" : "0");
-            key.SetValue("AutoVoices", string.Join("|", (Signs == null ? new string[0] : new[] { SignsCode + "=" + WithRate(Signs) }).Concat(Readers.Select(r => r.Key + "=" + WithRate(r.Value)))));
+            key.SetValue("AutoVoices", string.Join("|", (Signs == null ? new string[0] : new[] { SignsCode + "=" + WithRate(Signs) }).Concat(Reading.Select(v => Alphabets.Of(v) + "=" + WithRate(v)))));
             key.SetValue("VoiceRate", Rate(main).ToString());
             key.SetValue("Rates", string.Join("|", rates.Select(r => r.Key + "*" + r.Value)));
             key.SetValue("Language", LanguageAttribute(main));

@@ -22,7 +22,11 @@ Check "Automatically switch languages". Each alphabet is then read by its own vo
 a Russian one, Hebrew letters by a Hebrew one, Latin by an English one. The "Language" field tells what each language is used for.
 To choose the voice for Hebrew letters, choose Hebrew, then a voice, and press "Use for Hebrew letters". Other alphabets
 work the same way. If the voice is already in use, the same button removes it. Choices are kept while switching is off.
-Languages with the same letters, such as English and French, cannot be told apart: one voice per alphabet.
+One alphabet can have voices of several languages, for example English and French for Latin letters, Russian and Ukrainian
+for Cyrillic: add them to switching one after another. The words of the sentence then show the language. If it is not clear, as in
+the single word "Menu", the main voice reads, or the one chosen with "Unclear language is read by this voice".
+Sentences of four words and more are almost always told apart, single words less often. Very close languages are confused more often.
+For some languages, such as Hindi and Marathi, this does not work: a new voice replaces the previous one.
 Numbers and signs such as % or @ are read by the main voice. To give them to another voice, choose it and
 check "Read numbers and signs with this voice". Commas and full stops only shape the melody of a phrase,
 so they stay with it. Digits inside a word, as in MP3, are read together with the word.
@@ -64,5 +68,5 @@ How it works
 Chrome is not needed. All programs share one background process, node.exe. It starts by itself and closes
 10 minutes after the last speaking program. The internet is needed only for new voices and updates.
 
-The engine comes from Chromium under the BSD license, see the licenses folder. The voices belong to Google, they are
+The engine comes from Chromium under the BSD license; languages are told apart by the ELD library, Apache 2.0. See the licenses folder. The voices belong to Google, they are
 not included and are downloaded from its server. The program is not affiliated with Google.
