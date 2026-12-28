@@ -32,7 +32,7 @@ Do not combine this with other automatic switching, for example in NVDA or the a
 Pronunciation dictionary
 The "Dictionary" tab says how to read a word or a phrase. There is one dictionary for all programs and all voices,
 and it counts from the next phrase. If "Read as" is empty, the word is not read.
-"Stress on the letter before the cursor" puts a stress mark, for example замо́к. The standard Russian voices understand it.
+"Stress on the letter before the cursor" puts a stress mark, for example замо́к. The Russian voices understand it, standard and Natural.
 NVDA applies its own dictionaries first, so this one gets the text already changed by them.
 The dictionary is in C:\ProgramData\GoogleSapi\dictionary.json and stays after the program is removed.
 
