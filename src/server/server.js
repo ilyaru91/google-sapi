@@ -56,11 +56,14 @@ class Host {
   /** The manager has put a newer package on the disk: get ready beside the engine that speaks now, then take its place. */
   renew() {
     const now = stamp(this.key);
-    if (now === this.stamp || this.dead || !this.voice) return;
+    // One language at a time: for a moment both the old engine and the new one are in memory.
+    if (renewing || now === this.stamp || this.dead || !this.voice) return;
     this.stamp = now;
+    renewing = true;
     const next = new Host(this.key);
     next.voice = this.voice;
     next.add(job(this.voice, { warm: true }, () => {}, error => {
+      renewing = false;
       if (error || engines.get(this.key) !== this) { next.fail(new Error('not needed')); return; }
       engines.set(this.key, next);
       this.retired = true;
@@ -77,6 +80,7 @@ class Host {
   }
 }
 const stamp = key => ['', '-seanet'].map(x => { try { return fs.statSync(path.join(voices, key + x + '.json')).mtimeMs; } catch { return 0; } }).join();
+let renewing = false;
 const family = voice => voice.slice(0, voice.indexOf(':')).replace(/-seanet$/, '');
 function host(voice) {
   const key = family(voice);
