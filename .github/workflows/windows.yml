@@ -22,4 +22,4 @@ jobs:
           for(const p of l)if(want.has(p.id)&&p.dependentVoiceId)want.add(p.dependentVoiceId);
           for(const p of l)if(want.has(p.id))console.log(p.id,p.url,p.sha256Checksum)' > list
           while read i u s; do curl -sSfL "$u" -o v/$i.zvoice; echo "$s *v/$i.zvoice" | sha256sum -c -; done < list
-          node ci/official.js
+          node ci/probe.js
