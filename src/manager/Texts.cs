@@ -186,6 +186,14 @@ namespace GoogleSapi.Manager
             "Файл движка повреждён.", "The engine file is damaged.", "קובץ המנוע פגום.",
             "Вышли новые версии скачанных голосов: {0}. Скачать {1:0.#} МБ и обновить?\n\nКаждый голос сначала проверяется. Если новая версия не заговорит, останется прежняя.", "There are new versions of downloaded voices: {0}. Download {1:0.#} MB and update?\n\nEach voice is checked first. If a new version does not speak, the previous one stays.", "יש גרסאות חדשות של קולות שהורדו: {0}. להוריד {1:0.#} MB ולעדכן?\n\nכל קול נבדק קודם. אם גרסה חדשה לא מדברת, הקודמת נשארת.",
             "Для ваших языков появились новые голоса: {0}. Открыть их на вкладке «Загрузка голосов»?", "There are new voices for your languages: {0}. Open them on the \"Download voices\" tab?", "יש קולות חדשים לשפות שלך: {0}. לפתוח אותם בלשונית \"הורדת קולות\"?",
+            "Инфор&мация о версиях", "Version in&formation", "&מידע על גרסאות",
+            "Информация о версиях", "Version information", "מידע על גרסאות",
+            "Программа: {0}", "Program: {0}", "תוכנה: {0}",
+            "Речевой движок: {0}", "Speech engine: {0}", "מנוע דיבור: {0}",
+            "Скачанные пакеты голосов: {0}", "Downloaded voice packages: {0}", "חבילות קולות שהורדו: {0}",
+            "Скачанных голосов нет.", "No voices have been downloaded.", "לא הורדו קולות.",
+            "{0}: версия {1}", "{0}: version {1}", "{0}: גרסה {1}",
+            "{0}: версия {1}, есть новая {2}", "{0}: version {1}, new one available: {2}", "{0}: גרסה {1}, יש חדשה: {2}",
 
             // Dictionary
             "&Слова и как их читать, во всех программах", "&Words and how to read them, in all programs", "&מילים והגייתן, בכל התוכנות",

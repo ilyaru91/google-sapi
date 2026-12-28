@@ -47,6 +47,7 @@ Once a day, and when the manager opens, the program looks for four things: its o
 downloaded voices, and new voices for the downloaded languages. If there is something, Windows shows a notification,
 only once for the same thing. Nothing is installed by itself: click the notification, or press "Check for updates"
 on the "Updates and language" tab. The daily check can be turned off there.
+"Version information" shows the versions of the program, the engine and each downloaded voice package.
 Each voice is first downloaded and tried. If a new version does not work with our engine, the previous one stays.
 A new engine is first tried with all downloaded voices. If any of them does not speak or becomes slower, the previous
 engine stays. The engine that comes with the program is always kept: if a newer one does not start, it speaks instead.

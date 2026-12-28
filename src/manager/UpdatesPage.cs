@@ -14,6 +14,7 @@ namespace GoogleSapi.Manager
     {
         readonly CheckBox background = new CheckBox { Text = L.T("&Каждый день проверять обновления и новые голоса"), AutoSize = true, Checked = Background.On };
         readonly Button check = Make(L.T("Проверить об&новления"));
+        readonly Button info = Make(L.T("Инфор&мация о версиях"));
         readonly ComboBox tongue = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 200 };
 
         TabPage UpdatesPage()
@@ -23,11 +24,13 @@ namespace GoogleSapi.Manager
             bottom.Controls.Add(tongue);
             tongue.Items.AddRange(L.Names);
             tongue.SelectedIndex = Array.IndexOf(L.Codes, L.Current);
-            var grid = Table(1, 5, 4);
+            var grid = Table(1, 6, 5);
             grid.Controls.Add(Caption(L.F("Версия программы: {0}, движка: {1}", Updater.Short(Updater.Mine), SpeechEngine.Current)), 0, 0);
             grid.Controls.Add(check, 0, 1);
-            grid.Controls.Add(background, 0, 2);
-            grid.Controls.Add(bottom, 0, 3);
+            grid.Controls.Add(info, 0, 2);
+            grid.Controls.Add(background, 0, 3);
+            grid.Controls.Add(bottom, 0, 4);
+            info.Click += delegate { using (var d = new InfoDialog(Versions())) d.ShowDialog(this); };
             check.Click += delegate { CheckUpdates(); };
             background.CheckedChanged += delegate { Background.On = background.Checked; };
             // Arrow keys walk through the list, so the choice counts when the field is left or Enter is pressed.
@@ -55,6 +58,17 @@ namespace GoogleSapi.Manager
             if (IsDisposed || busy) return;
             Show(news);
             if (!news.Empty) Say(news.Text + " " + L.T("Скачать можно на вкладке «Обновления и язык»."));
+        }
+
+        /// <summary>One line for each thing that has a version.</summary>
+        string Versions()
+        {
+            var lines = new List<string> { L.F("Программа: {0}", Updater.Short(Updater.Mine)), L.F("Речевой движок: {0}", SpeechEngine.Current) };
+            var local = catalog.Packages.Values.Where(p => p.OnDisk).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            lines.Add(local.Count == 0 ? L.T("Скачанных голосов нет.") : L.F("Скачанные пакеты голосов: {0}", local.Count));
+            foreach (var p in local)
+                lines.Add(p.Newer == null ? L.F("{0}: версия {1}", p.Name, p.Revision) : L.F("{0}: версия {1}, есть новая {2}", p.Name, p.Revision, p.Newer.Revision));
+            return string.Join(Environment.NewLine, lines);
         }
 
         /// <summary>Marks what has been found in the list of packages.</summary>
@@ -161,6 +175,32 @@ namespace GoogleSapi.Manager
                 Process.Start(Path.Combine(Core.Installed, "GoogleSapi.exe"), "--updated " + Process.GetCurrentProcess().Id);
                 Close();
             });
+        }
+    }
+
+    /// <summary>Text to read line by line with the arrow keys and to copy.</summary>
+    sealed class InfoDialog : Form
+    {
+        public InfoDialog(string text)
+        {
+            Text = L.T("Информация о версиях");
+            if (L.RightToLeft) { RightToLeft = RightToLeft.Yes; RightToLeftLayout = true; }
+            AutoScaleDimensions = new SizeF(96, 96);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            Font = SystemFonts.MessageBoxFont;
+            ClientSize = new Size(560, 320);
+            StartPosition = FormStartPosition.CenterParent;
+            ShowInTaskbar = MinimizeBox = MaximizeBox = false;
+            var box = new TextBox { Dock = DockStyle.Fill, Multiline = true, ReadOnly = true, WordWrap = false, ScrollBars = ScrollBars.Both, Text = text, AccessibleName = Text };
+            var close = Window.Make(L.T("&Закрыть"));
+            close.DialogResult = DialogResult.Cancel;
+            var grid = Window.Table(1, 2, 0);
+            grid.Controls.Add(box, 0, 0);
+            grid.Controls.Add(close, 0, 1);
+            Controls.Add(grid);
+            CancelButton = close;
+            // Otherwise the whole text is selected at the start.
+            Shown += delegate { box.Select(0, 0); };
         }
     }
 }
