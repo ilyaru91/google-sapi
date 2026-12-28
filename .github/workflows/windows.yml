@@ -13,7 +13,11 @@ jobs:
       - shell: bash
         run: ./build.sh
       - shell: bash
-        run: out/app/node.exe dev/t_languages.js "$(cygpath -w "$PWD/devdata/voices")"
+        run: |
+          V="$(cygpath -w "$PWD/devdata/voices")"
+          out/app/node.exe dev/t_languages.js "$V"
+          out/app/node.exe dev/t_dictionary.js
+          out/app/node.exe ci/stress.js "$V"
       - shell: powershell
         run: ./ci/update.ps1
   window:
