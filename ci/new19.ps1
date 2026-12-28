@@ -29,9 +29,11 @@ foreach ($e in (F $news 'Voices')) { $t.Restart()
   foreach ($x in (F $r 'Files')) { [void]$all.Add($x); "  chosen $((F $x 'FileId')) in $([int]$t.Elapsed.TotalSeconds) s, voices $($x.GetType().GetProperty('Entry').GetValue($x)['speakers'].Count)" } }
 $list = [Array]::CreateInstance((T Package), $all.Count); foreach ($n in 0..($all.Count - 1)) { $list[$n] = $all[$n] }
 $sum = $on.GetMethod('Describe', $any).Invoke($null, @($stage, $list))
-$a = Ms 'Проверка hello שלום'; $server = (Get-Process node).Id
+function Node { Get-Process node | Where-Object { $_.Path -eq "$i\node.exe" } }
+$a = Ms 'Проверка hello שלום'; Start-Sleep 3; $n = Node; "background process $($n.Id), CPU $($n.CPU) s, $([int]($n.PrivateMemorySize64 / 1MB)) MB"; Start-Sleep 8; $n = Node; "  idle: CPU $($n.CPU) s"; $idle = $n.CPU
 $p = Start-Process "$i\GoogleSapi.exe" '--add', $stage, $sum -PassThru -Wait; "installed: $($p.ExitCode)"; if ($p.ExitCode) { throw 'add failed' }
-foreach ($n in 1..8) { "  after the change $(Ms 'Проверка hello שלום') ms (before $a), same background process: $((Get-Process node).Id -contains $server)"; Start-Sleep 3 }
+foreach ($x in 1..6) { Start-Sleep 5; $m = Node; "  after the change: process $($m.Id), CPU $($m.CPU) s, $([int]($m.PrivateMemorySize64 / 1MB)) MB" }
+if ($m.Id -ne $n.Id -or $m.CPU -lt $idle + 1.5) { throw 'the running process did not take the new packages' }; "  speaks $(Ms 'Проверка hello שלום') ms (before $a)"
 Set-ItemProperty $k VoiceId 'en-au-x-multi-seanet:afh'; Set-ItemProperty $k Auto '0'; "Natural English of the new edition: $(Ms 'good morning everybody') ms"
 Set-ItemProperty $k VoiceId 'ru-ru-x-multi-seanet:dfc'; $z = "$i\voices"
 "entries: $((Get-ChildItem "$z\*.json" | ForEach-Object { (Get-Content $_ -Raw -Encoding UTF8 | ConvertFrom-Json).fileId }) -join ' ')"
