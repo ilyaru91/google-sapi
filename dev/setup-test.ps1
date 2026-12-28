@@ -1,6 +1,6 @@
 ﻿# Installs, updates while a program is speaking, and uninstalls, with the real installer built by "build.sh test".
 # Works in a temporary folder and in the registry of the current user.
-param([Parameter(Mandatory)][string]$Temp, [string]$Version = '1.10')
+param([Parameter(Mandatory)][string]$Temp, [string]$Version = '1.11')
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path $PSScriptRoot; $inst = "$Temp\Program Files\app"; if (Test-Path $inst) { throw 'temporary folder is not empty' }
 $sk = 'Software\Microsoft\Speech\Voices\Tokens\GoogleSapi'; $cls = 'HKCU:\Software\Classes\CLSID\{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}'

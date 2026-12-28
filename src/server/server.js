@@ -16,7 +16,7 @@ const [pipe, engine, voices, idle = '600'] = process.argv.slice(2);
 const IDLE_MS = Number(idle) * 1000;
 const MAX_FRAME = 4 * 1024 * 1024;
 const AHEAD_BYTES = 6 * 48000;      // stop preparing once a client has 6 s in hand
-const MAX_ENGINES = 3;              // so many languages stay ready at the same time
+let maxEngines = 3;                 // so many languages stay ready at the same time; more if the user has assigned more, up to 6
 
 let nextJob = 1;
 const engines = new Map();          // language package -> Host
@@ -88,7 +88,7 @@ function host(voice) {
   const key = family(voice);
   let h = engines.get(key);
   if (h) return h;
-  if (engines.size >= MAX_ENGINES) {
+  if (engines.size >= maxEngines) {
     const free = [...engines.values()].filter(x => !x.job && !x.queue.length).sort((a, b) => a.used - b.used)[0];
     // Everything is busy: use an existing engine, it can switch languages itself.
     if (!free) return [...engines.values()].sort((a, b) => a.queue.length - b.queue.length)[0];
@@ -97,6 +97,12 @@ function host(voice) {
   h = new Host(key);
   engines.set(key, h);
   return h;
+}
+/** The voices of a request, and room for their languages. */
+function assigned({ main, signs, readers }) {
+  const all = [...new Set([main, signs, ...readers.map(r => r.voice)])];
+  maxEngines = Math.max(maxEngines, Math.min(6, new Set(all.map(family)).size));
+  return all;
 }
 function job(voice, extra, data, end) {
   const flag = new SharedArrayBuffer(4);
@@ -132,8 +138,7 @@ class Client {
   }
   frame(op, b) {
     if (op === 1) {
-      const { main, signs, readers } = parse(b.toString('utf8'));
-      for (const v of [...new Set([main, signs, ...readers.map(r => r.voice)])].slice(0, MAX_ENGINES)) submit(v, { warm: true }, () => {}, () => {});
+      for (const v of assigned(parse(b.toString('utf8'))).slice(0, maxEngines)) submit(v, { warm: true }, () => {}, () => {});
     }
     else if (op === 2) {
       const n = b[12];
@@ -158,7 +163,8 @@ class Client {
     this.cancel();
     if (!(rate > 0) || !(pitch > 0)) throw new Error('bad request');
     // First the dictionary: a replacement is then read by the voice of its own letters.
-    const voices = parse(spec), pieces = [], replaced = dictionary.apply(text);
+    const voices = parse(spec); assigned(voices);
+    const pieces = [], replaced = dictionary.apply(text);
     if (replaced) text = replaced.text;
     for (const part of byLanguage(text, voices)) {
       const list = split(part.text);

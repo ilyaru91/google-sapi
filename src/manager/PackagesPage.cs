@@ -69,7 +69,7 @@ namespace GoogleSapi.Manager
         List<string> InUse()
         {
             var s = Core.ReadSwitching(catalog);
-            return new[] { Core.Selected(catalog), s.Signs }.Concat(s.Readers.Values).Where(v => v != null).Select(v => v.Id).ToList();
+            return new[] { Core.Selected(catalog), s.Signs }.Concat(s.Reading).Where(v => v != null).Select(v => v.Id).ToList();
         }
 
         /// <summary>Of each group downloads the first edition that really speaks, then installs all of them with one question from Windows. Returns the installed ones. In the background.</summary>

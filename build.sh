@@ -2,19 +2,19 @@
 # Builds out/app and the installer in out/release. Needs the C# compiler that ships with Windows and Inno Setup 6.
 # "build.sh test" also builds out/test: the same installer, but for the current user, used by dev/setup-test.ps1.
 set -e; cd "$(dirname "$0")"
-VERSION=1.10
+VERSION=1.11
 CSC=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
 mkdir -p out/app/server out/app/licenses out/app/voices out/release
 cp vendor/node/node.exe out/app/; cp -r devdata/engine out/app/
 [ -d devdata/voices ] && cp devdata/voices/*.zvoice out/app/voices/
-cp src/server/*.js out/app/server/
+cp -r src/server/. out/app/server/
 mkdir -p out/obj; echo "[assembly: System.Reflection.AssemblyVersion(\"$VERSION.0.0\")]" > out/obj/Version.cs
 $CSC -nologo -target:library -platform:anycpu -optimize+ -warn:4 -codepage:65001 '-out:out\app\GoogleSapiEngine.dll' 'src\sapi\*.cs' 'out\obj\Version.cs'
 manager() { $CSC -nologo -target:winexe -platform:x64 -optimize+ -warn:4 -codepage:65001 '-win32manifest:src\manager\app.manifest' "-out:$1" $2 \
   -r:System.Web.Extensions.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.IO.Compression.dll -r:Microsoft.CSharp.dll -r:System.Core.dll \
   '-resource:src\manager\languages.tsv,languages.tsv' 'src\manager\*.cs' 'out\obj\Version.cs'; }
 manager 'out\app\GoogleSapi.exe'
-cp vendor/node/LICENSE out/app/licenses/node.txt
+cp vendor/node/LICENSE out/app/licenses/node.txt; cp src/server/eld/LICENSE out/app/licenses/eld.txt
 cp devdata/engine/LICENSE out/app/licenses/engine.txt; cp devdata/engine/EIGEN_LICENSE out/app/licenses/eigen.txt
 rm -f out/app/README*.txt; for l in en ru he; do printf '\xEF\xBB\xBF' > out/app/README.$l.txt; cat docs/README.$l.txt >> out/app/README.$l.txt; done
 ISCC=$(ls "$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program Files/Inno Setup 6/ISCC.exe" 2>/dev/null | head -1)

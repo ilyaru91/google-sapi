@@ -123,9 +123,12 @@ namespace GoogleSapi.Manager
             "Автопереключение выключено. Всё читает основной голос.", "Automatic switching is off. The main voice reads everything.", "ההחלפה האוטומטית כבויה. הקול הראשי קורא הכול.",
             "Автопереключение включено. {0}. Остальное читает основной голос.", "Automatic switching is on. {0}. The main voice reads everything else.", "ההחלפה האוטומטית פועלת. {0}. הקול הראשי קורא את כל השאר.",
             "Числа и знаки", "Numbers and signs", "מספרים וסימנים",
-            "Автопереключение включено, но скачан только один алфавит. Скачайте пакет другого языка.", "Automatic switching is on, but only one alphabet is downloaded. Download a package for another language.", "ההחלפה האוטומטית פועלת, אבל הורד רק אלפבית אחד. יש להוריד חבילה של שפה נוספת.",
+            "Автопереключение включено, но читать может только основной голос. Скачайте пакет другого языка или включите его голос в переключение.", "Automatic switching is on, but there is only the main voice to read. Download a package for another language, or add a voice of it to switching.", "ההחלפה האוטומטית פועלת, אבל רק הקול הראשי יכול לקרוא. יש להוריד חבילה של שפה נוספת או להוסיף קול שלה להחלפה.",
             "{0}: выбран {1}. Автопереключение сейчас выключено.", "{0}: {1} chosen. Automatic switching is off now.", "{0}: נבחר {1}. ההחלפה האוטומטית כבויה כרגע.",
             "{0}: теперь читает {1}.", "{0}: now read by {1}.", "{0}: מעכשיו קורא {1}.",
+            "{0}, {1}, если язык непонятен: {2}", "{0}, for {1} when the language is not clear: {2}", "{0}, עבור {1} כשהשפה אינה ברורה: {2}",
+            "Если язык &непонятен, читает этот: {0}", "Unclear lan&guage is read by this voice: {0}", "קול זה קורא כשהשפה אינה ברו&רה: {0}",
+            "{0}: теперь читают {1}. Язык определяется по словам, а если он непонятен, читает {2}.", "{0}: now read by {1}. The words show the language, and when it is not clear, {2} reads.", "{0}: מעכשיו קוראים {1}. השפה מזוהה לפי המילים, וכשהיא אינה ברורה, קורא {2}.",
             "{0}: теперь это достаётся основному голосу.", "{0}: now left to the main voice.", "{0}: מעכשיו באחריות הקול הראשי.",
 
             // Packages

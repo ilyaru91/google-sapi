@@ -1,6 +1,8 @@
 'use strict';
+const { prepare, speakers } = require('./detect.js');
 // Decides which voice reads which part of a text, by its letters.
 // A program names the voices as "main" or as "main|Zsym=voice|Cyrl=voice|Hebr=voice|...". The main voice reads everything nobody else claims.
+// Several voices for one alphabet, "Latn=english|Latn=french": the words decide, see detect.js, and the first reads what is not clear.
 // Zsym: numbers and signs. A voice may end with its own rate, "voice*70": from 0, three times slower, through 50 to 100, three times faster.
 const LETTERS = {
   Hani: /\p{Script=Hani}/u, Jpan: /[\p{Script=Hira}\p{Script=Kana}\p{Script=Hani}ー]/u, Kore: /[\p{Script=Hang}\p{Script=Hani}]/u,
@@ -24,16 +26,19 @@ function parse(spec) {
   const [first, ...rest] = spec.split('|'), main = plain(first);
   let signs = main;
   for (const part of rest) {
-    const at = part.indexOf('='), letters = LETTERS[part.slice(0, at)], voice = plain(part.slice(at + 1));
+    const at = part.indexOf('='), code = part.slice(0, at), letters = LETTERS[code], voice = plain(part.slice(at + 1));
     if (part.startsWith('Zsym=') && voice) signs = voice;
     // The main voice always keeps its own alphabet.
-    if (at > 0 && letters && voice) voice === main ? readers.unshift({ letters, voice }) : readers.push({ letters, voice });
+    if (at > 0 && letters && voice) voice === main ? readers.unshift({ code, letters, voice }) : readers.push({ code, letters, voice });
   }
-  return { main, signs, readers, rates };
+  // The alphabets with a choice of languages.
+  const shared = [...new Set(readers.map(r => r.code))].map(code => readers.filter(r => r.code === code)).filter(g => new Set(g.map(r => r.voice)).size > 1);
+  if (shared.length) prepare();
+  return { main, signs, readers, rates, shared };
 }
 
 /** The voice for one token: whoever can read most of its letters, the one for signs if there are none. Null: goes along with its neighbours. */
-function reader(word, now, { main, signs, readers }) {
+function reader(word, now, { main, signs }, readers) {
   const votes = new Map();
   for (const c of word) {
     if (!/[\p{L}\p{M}]/u.test(c)) continue;
@@ -51,10 +56,13 @@ function reader(word, now, { main, signs, readers }) {
 function byLanguage(text, voices) {
   if (!voices.readers.length && voices.signs === voices.main) return [{ start: 0, text, voice: voices.main, joined: false }];
   const parts = [];
+  // Of the voices that share an alphabet only one is left for each place.
+  const choices = voices.shared.map(g => ({ group: new Set(g), voice: speakers(text, g[0].letters, g.map(r => r.voice)) }));
+  const at = place => { const now = choices.map(c => [c.group, c.voice(place)]); return voices.readers.filter(r => now.every(([g, v]) => !g.has(r) || r.voice === v)); };
   let from = 0, now = null, m;
   TOKEN.lastIndex = 0;
   while ((m = TOKEN.exec(text))) {
-    const v = reader(m[0], now, voices);
+    const v = reader(m[0], now, voices, choices.length ? at(m.index) : voices.readers);
     if (!v || v === now) continue;
     if (now) { parts.push({ start: from, text: text.slice(from, m.index), voice: now }); from = m.index; }
     now = v;                                   // what stands before the first word goes to its voice
@@ -63,4 +71,4 @@ function byLanguage(text, voices) {
   parts.forEach((p, i) => { p.joined = i < parts.length - 1 && !PAUSE.test(p.text); });
   return parts;
 }
-module.exports = { parse, byLanguage };
+module.exports = { parse, byLanguage, prepare };
