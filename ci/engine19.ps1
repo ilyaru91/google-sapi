@@ -17,7 +17,7 @@ $fits = $e.GetType().GetMethod('Try', $any).Invoke($e, @(, $wait)); "fits: $fits
 $file = $e.GetType().GetProperty('File').GetValue($e); $try = "$(Split-Path $file)\try"
 $ErrorActionPreference = 'Continue'; & "$i\node.exe" "$i\server\check.js" --engine "$i\engine" "$i\voices" $try 2>&1 | ForEach-Object { "  $_" }; $ErrorActionPreference = 'Stop'
 if (-not $fits) { throw 'does not fit' }
-function Node { $id = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -like '*GoogleSapi-1.9.0.0-*')[0].ProcessId; Get-Process -Id $id }
+function Node { $id = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -like '*GoogleSapi-1.10.0.0-*')[0].ProcessId; Get-Process -Id $id }
 $a = Ms 'Проверка hello שלום'; Start-Sleep 3; $n = Node; $cpu = $n.CPU; "process $($n.Id), CPU $cpu"
 $p = Start-Process "$i\GoogleSapi.exe" '--engine', $file, ('0' * 64) -PassThru; Start-Sleep 5; "a wrong checksum: folder made $(Test-Path "$i\engines")"; if (-not $p.HasExited) { $p.Kill() }
 $p = Start-Process "$i\GoogleSapi.exe" '--engine', $file, (F $e 'Sha256') -PassThru -Wait; "installed: $($p.ExitCode), current $(Current), files $((Get-ChildItem "$i\engines" -Recurse -File).Name -join ' ')"; if ($p.ExitCode) { throw 'not installed' }
