@@ -11,7 +11,7 @@ for f in glob.glob(os.path.join(root, '*.cs')):
     if f.endswith('Texts.cs'): continue
     for line in open(f, encoding='utf-8-sig'):
         used |= {t for t in re.findall(LIT, line.split(' // ')[0]) if re.search('[А-Яа-яЁё]', t) and not t.endswith('.lnk') and 'Так звучит' not in t}  # the spoken sample stays Russian
-used |= {t for t in table if t in ('{0}, {1}: {2}',)}
+used |= {t for t in table if t in ('{0}, {1}: {2}', '{0}: {1}')}
 print('texts', len(table), 'missing', sorted(used - set(table)), 'unused', sorted(set(table) - used))
 bad = [r for r, t in table.items() for x in t if sorted(re.findall(r'\{[^}]*\}', r)) != sorted(re.findall(r'\{[^}]*\}', x)) or x.count('&') != r.count('&') or not x]
 bad += [r for r, (e, h) in table.items() if re.search('[А-Яа-яא-ת]', e) or re.search('[А-Яа-я]', h)]

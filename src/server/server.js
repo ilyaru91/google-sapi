@@ -5,10 +5,12 @@
 // Client:  1 WARM voices | 2 SPEAK u32 seq, f32 rate, f32 pitch, u8 n, voices, text | 3 CANCEL | 4 CONSUMED u32 seq, u32 bytes
 // Server:  1 AUDIO u32 seq, pcm | 2 WORD u32 seq, sample, start, length | 3 DONE u32 seq | 4 ERROR u32 seq, message
 const net = require('net');
+const fs = require('fs');
 const path = require('path');
 const { Worker } = require('worker_threads');
 const { split } = require('./text.js');
 const { parse, byLanguage } = require('./languages.js');
+const { Dictionary, standard } = require('./dictionary.js');
 
 const [pipe, engine, voices, idle = '600'] = process.argv.slice(2);
 const IDLE_MS = Number(idle) * 1000;
@@ -19,10 +21,11 @@ const MAX_ENGINES = 3;              // so many languages stay ready at the same 
 let nextJob = 1;
 const engines = new Map();          // language package -> Host
 const clients = new Set();
+const dictionary = new Dictionary(standard);
 
 class Host {
   constructor(key) {
-    this.key = key; this.queue = []; this.job = null; this.used = Date.now();
+    this.key = key; this.queue = []; this.job = null; this.used = Date.now(); this.stamp = stamp(key); this.voice = '';
     this.worker = new Worker(path.join(__dirname, 'worker.js'), { workerData: { engine, voices } });
     this.worker.on('message', m => this.message(m));
     this.worker.on('error', e => this.fail(e));
@@ -48,6 +51,21 @@ class Host {
       this.worker.postMessage(job.request);
       return;
     }
+    if (this.retired) this.fail(new Error('replaced'));
+  }
+  /** The manager has put a newer package on the disk: get ready beside the engine that speaks now, then take its place. */
+  renew() {
+    const now = stamp(this.key);
+    if (now === this.stamp || this.dead || !this.voice) return;
+    this.stamp = now;
+    const next = new Host(this.key);
+    next.voice = this.voice;
+    next.add(job(this.voice, { warm: true }, () => {}, error => {
+      if (error || engines.get(this.key) !== this) { next.fail(new Error('not needed')); return; }
+      engines.set(this.key, next);
+      this.retired = true;
+      this.next();
+    }));
   }
   message(m) {
     const job = this.job;
@@ -58,6 +76,7 @@ class Host {
     this.next();
   }
 }
+const stamp = key => ['', '-seanet'].map(x => { try { return fs.statSync(path.join(voices, key + x + '.json')).mtimeMs; } catch { return 0; } }).join();
 const family = voice => voice.slice(0, voice.indexOf(':')).replace(/-seanet$/, '');
 function host(voice) {
   const key = family(voice);
@@ -73,11 +92,15 @@ function host(voice) {
   engines.set(key, h);
   return h;
 }
-function submit(voice, extra, data, end) {
+function job(voice, extra, data, end) {
   const flag = new SharedArrayBuffer(4);
-  const job = { request: { id: nextJob++, voice, flag, ...extra }, flagView: new Int32Array(flag), data, end };
-  host(voice).add(job);
-  return job;
+  return { request: { id: nextJob++, voice, flag, ...extra }, flagView: new Int32Array(flag), data, end };
+}
+function submit(voice, extra, data, end) {
+  const j = job(voice, extra, data, end), h = host(voice);
+  if (h.key === family(voice)) h.voice = voice;
+  h.add(j);
+  return j;
 }
 
 class Client {
@@ -128,12 +151,14 @@ class Client {
   speak(seq, rate, pitch, spec, text) {
     this.cancel();
     if (!(rate > 0) || !(pitch > 0)) throw new Error('bad request');
-    const voices = parse(spec), pieces = [];
+    // First the dictionary: a replacement is then read by the voice of its own letters.
+    const voices = parse(spec), pieces = [], replaced = dictionary.apply(text);
+    if (replaced) text = replaced.text;
     for (const part of byLanguage(text, voices)) {
       const list = split(part.text);
       list.forEach((p, i) => pieces.push({ start: part.start + p.start, text: p.text, voice: part.voice, joined: part.joined && i === list.length - 1 }));
     }
-    this.current = { seq, rate, pitch, main: voices.main, rates: voices.rates, pieces, next: 0, samples: 0, ahead: 0, job: null };
+    this.current = { seq, rate, pitch, main: voices.main, rates: voices.rates, source: replaced && replaced.source, pieces, next: 0, samples: 0, ahead: 0, job: null };
     this.advance(this.current);
   }
   advance(u) {
@@ -144,9 +169,10 @@ class Client {
     const before = u.pieces[u.next - 2];
     u.job = submit(piece.voice, { text: piece.text, rate: u.rate * (u.rates.get(piece.voice) || 1), pitch: u.pitch, trimStart: !!(before && before.joined), trimEnd: piece.joined }, m => {
       if (!live()) return;
-      for (const [sample, start, length] of m.marks) {
+      for (const [sample, begin, count] of m.marks) {
+        const [start, length] = u.source ? u.source(piece.start + begin, count) : [piece.start + begin, count];
         const w = Buffer.alloc(12);
-        w.writeUInt32LE(base + sample, 0); w.writeUInt32LE(piece.start + start, 4); w.writeUInt32LE(length, 8);
+        w.writeUInt32LE(base + sample, 0); w.writeUInt32LE(start, 4); w.writeUInt32LE(length, 8);
         this.send(2, u.seq, w);
       }
       if (m.pcm) { u.ahead += m.pcm.length; this.send(1, u.seq, m.pcm); }
@@ -169,6 +195,7 @@ function touch() { quitAt = Date.now() + IDLE_MS; }
 setInterval(() => {
   const now = Date.now();
   if (!clients.size && now > quitAt) process.exit(0);
+  for (const h of [...engines.values()]) h.renew();
   // Give back the memory of a second language nobody has used for a while.
   if (engines.size > 1) for (const h of engines.values())
     if (!h.job && !h.queue.length && now - h.used > IDLE_MS && engines.size > 1) h.fail(new Error('idle'));

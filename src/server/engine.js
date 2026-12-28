@@ -61,7 +61,7 @@ class Engine {
     this.voicesDir = voicesDir;
     this.engineDir = engineDir;
     this.packages = new Map(JSON.parse(fs.readFileSync(path.join(engineDir, 'voices.json'), 'utf8')).map(p => [p.id, p]));
-    this.installed = new Set();
+    this.installed = new Map();
     this.pipeline = '';
     this.M = null;
   }
@@ -80,27 +80,37 @@ class Engine {
   }
   _str(s) { return this._put(Buffer.from(s + '\0', 'utf8')); }
 
+  /** Where a package lies. The manager replaces packages with newer ones; the entry beside the file describes that very file. */
+  _file(id, extension) { return path.join(this.voicesDir, id + extension); }
+  _entries(id) {
+    if (!/^[A-Za-z0-9_-]+$/.test(id) || UNSUPPORTED.test(id)) return [];
+    let own = null;
+    try { own = JSON.parse(fs.readFileSync(this._file(id, '.json'), 'utf8').replace(/^\ufeff/, '')); } catch { /* the package came with this version of the program */ }
+    return [own, this.packages.get(id)].filter(p => p && p.id === id && p.fileId && Array.isArray(p.speakers));
+  }
+
   _install(id) {
-    const pkg = this.packages.get(id);
-    if (!pkg || UNSUPPORTED.test(id)) throw new Error('unknown voice package ' + id);
-    if (pkg.dependentVoiceId) this._install(pkg.dependentVoiceId);
+    const had = this.installed.get(id);
+    if (had) return '/voices/' + had.fileId;
+    const entries = this._entries(id);
+    if (!entries.length) throw new Error('unknown voice package ' + id);
+    if (entries[0].dependentVoiceId) this._install(entries[0].dependentVoiceId);
+    const data = fs.readFileSync(this._file(id, '.zvoice')), pkg = entries.find(p => p.compressedSize === data.length);
+    if (!pkg) throw new Error('damaged voice package ' + id);
     const dir = '/voices/' + pkg.fileId;
-    if (this.installed.has(id)) return dir;
-    const data = fs.readFileSync(path.join(this.voicesDir, id + '.zvoice'));
-    if (data.length !== pkg.compressedSize) throw new Error('damaged voice package ' + id);
     this.M.FS.mkdirTree(dir);
     const p = this._put(data), q = this._str(dir);
     const ok = this.M._GoogleTtsInstallVoice(q, p, data.length);
     this.M._free(p); this.M._free(q);
     if (ok !== 1) throw new Error('engine rejected voice package ' + id);
-    this.installed.add(id);
+    this.installed.set(id, pkg);
     return dir;
   }
 
   /** voiceId is "package:speaker". Switching packages is the only slow part. */
   select(voiceId) {
     const cut = voiceId.indexOf(':'), id = voiceId.slice(0, cut), speaker = voiceId.slice(cut + 1);
-    const pkg = this.packages.get(id);
+    const pkg = this.installed.get(id) || this._entries(id)[0];
     if (!pkg || !pkg.speakers.some(s => s.speaker === speaker)) throw new Error('unknown voice ' + voiceId);
     if (this.pipeline !== id) {
       const dir = this._install(id);
