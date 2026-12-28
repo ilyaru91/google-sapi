@@ -2,7 +2,7 @@
 
 Google voices in NVDA, Balabolka and any other SAPI 5 program, 64- and 32-bit. Works offline and without Chrome.
 
-Programs see one voice, "Google TTS". Its language and voice are chosen in the manager, which also downloads and deletes voice packages, updates itself, and can give every alphabet its own voice.
+Programs see one voice, "Google TTS". Its language and voice are chosen in the manager, which also downloads and deletes voice packages, looks for new versions of the program and of the voices every day, keeps a pronunciation dictionary for all programs, and can give every alphabet its own voice.
 
 Instructions: [English](docs/README.en.txt), [русский](docs/README.ru.txt), [עברית](docs/README.he.txt). The installer is on the [releases page](https://github.com/ilyaru91/google-sapi/releases/latest). It is not signed, so Windows may warn about an unknown publisher.
 
@@ -14,9 +14,9 @@ Questions, problems and wishes: open an [issue](https://github.com/ilyaru91/goog
 
 | Folder | Contents |
 |---|---|
-| `src/server` | The shared background process (Node.js): Google's WASM engine, queue, interruption, division of text by language |
+| `src/server` | The shared background process (Node.js): Google's WASM engine, queue, interruption, division of text by language, pronunciation dictionary; `check.js` tries a downloaded package before it is installed |
 | `src/sapi` | The SAPI 5 engine (C#) that programs load. Talks to the background process through a named pipe |
-| `src/manager` | Voice and package manager, updater, registration (C#, WinForms). Texts are in `Texts.cs` |
+| `src/manager` | Voice and package manager, dictionary, updates of the program and the voices, registration (C#, WinForms). `Window.cs` and one `...Page.cs` per tab; texts are in `Texts.cs` |
 | `src/setup` | Installer (Inno Setup) |
 | `dev` | Tests and measurements |
 

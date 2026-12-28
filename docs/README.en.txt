@@ -3,11 +3,11 @@ Google Voices for SAPI 5
 Installation
 1. Run GoogleSapi-Setup and confirm the Windows request for administrator rights. The installer is not signed,
    so Windows may warn about an unknown publisher.
-2. At the end the voice manager opens. If there are no voices yet, press "Voice packages",
-   find a package and press "Download package".
+2. At the end the voice manager opens. If there are no voices yet, it opens on the "Download voices"
+   tab: find a package and press "Download package". Ctrl+Tab moves between tabs.
    Packages already downloaded by the NVDA add-on googleTtsForNvda are taken from the disk. The rest come
    from dl.google.com. Escape cancels a download.
-3. Close that window, choose a language and a voice, then press "Use as main voice".
+3. On the "Voice" tab choose a language and a voice, then press "Use as main voice".
 4. Restart NVDA, press NVDA+Ctrl+S, choose "Microsoft Speech API version 5", and in the speech settings
    choose the voice "Google TTS". It has the same name in other programs.
 
@@ -29,17 +29,30 @@ so they stay with it. Digits inside a word, as in MP3, are read together with th
 Each extra language takes about 260 MB of memory and releases it after 10 minutes without use.
 Do not combine this with other automatic switching, for example in NVDA or the autoTTS add-on.
 
-Packages
-The "Voice packages" button opens the window where packages are found, downloaded and deleted.
+Pronunciation dictionary
+The "Dictionary" tab says how to read a word or a phrase. There is one dictionary for all programs and all voices,
+and it counts from the next phrase. If "Read as" is empty, the word is not read.
+"Stress on the letter before the cursor" puts a stress mark, for example замо́к. The standard Russian voices understand it.
+NVDA applies its own dictionaries first, so this one gets the text already changed by them.
+The dictionary is in C:\ProgramData\GoogleSapi\dictionary.json and stays after the program is removed.
+
+Downloading voices
+On this tab packages are found, downloaded, updated and deleted. The newest version that works with the engine is downloaded.
 "Delete package" removes a package from the disk. If Google TTS was using a voice from it, it changes to another
 downloaded voice. Natural packages work only together with the standard package of the same language, which is
 downloaded automatically.
 
 Updates
-The manager looks for a new version when it opens. "Check for updates" downloads and installs it.
+Once a day, and when the manager opens, the program looks for three things: its own new version, new versions of the
+downloaded voices, and new voices for the downloaded languages. If there is something, Windows shows a notification,
+only once for the same thing. Nothing is installed by itself: click the notification, or press "Check for updates"
+on the "Updates and language" tab. The daily check can be turned off there.
+Each voice is first downloaded and tried. If a new version does not work with our engine, the previous one stays.
+New versions are found for all languages. Google gives a list of entirely new voices only for the languages of Chrome,
+without Russian and Hebrew: new voices for these appear if Google adds them to a package you already have.
 
 Interface language
-Russian, English and Hebrew. The field is near the bottom of the window.
+Russian, English and Hebrew, on the "Updates and language" tab.
 
 Removing
 Windows Settings, Apps, "Google Voices for SAPI 5". Switch NVDA to another synthesizer first.

@@ -13,7 +13,6 @@ $cls = 'HKCU:\Software\Classes\CLSID\{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}'
 $hk = [Microsoft.Win32.Registry]::CurrentUser
 function State($what) { $names = @(Get-ChildItem $tok -EA SilentlyContinue | Where-Object PSChildName -like 'GoogleSapi*' | ForEach-Object { "$($_.PSChildName)='$($_.GetValue(''))'" }) -join ' '
     $a = $hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'); "${what}: [$names] $(if ($a) { $a.GetValue('VoiceId') + ' lang ' + $a.GetValue('Language') + ' ' + $a.GetValue('Gender') }) files: $((Get-ChildItem "$inst\voices" -EA SilentlyContinue).BaseName -join ' ')" }
-$noDownload = [Action[int]] { param($p) throw 'must not download' }
 $loc = $asm.GetType('GoogleSapi.Manager.L'); function Tongue($x) { $loc.GetMethod('Choose', $any).Invoke($null, @($x)) }
 try {
     Tongue 'ru'
@@ -29,7 +28,7 @@ try {
     Call Select @($cat, $byId['he-il-x-multi:hea']); State 'chosen Hebrew'; New-Item "$Temp\go" -ItemType File | Out-Null
     $jobs | ForEach-Object { [void]$_.WaitForExit(20000) }; foreach ($ps in 'System32', 'SysWOW64') { Get-Content "$Temp\$ps.txt", "$Temp\$ps.err" -Encoding UTF8 }
     Call Sample @($byId["${B}:dfc"], '1', $true, 50); 'silent sample of a voice that is not chosen: ok'
-    $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, $null), $null)
+    $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, 'ready', $false), $null)
     $w.StartPosition = 'Manual'; $w.Location = New-Object Drawing.Point -30000, -30000; $w.ShowInTaskbar = $false; $w.Show()
     function G($n, $of = $w) { $of.GetType().GetField($n, $any).GetValue($of) }
     $l = G language; $vo = G voice; "status: $((G status).Text)"
@@ -55,22 +54,23 @@ try {
     function Signs($on) { [Threading.SynchronizationContext]::SetSynchronizationContext((New-Object Windows.Forms.WindowsFormsSynchronizationContext)); (G signs).Checked = $on; Pump }
     Pick "${B}:dfc"; Signs $true; Auto 'Russian reads signs'; Signs $false; Auto 'signs back to the main voice'; "main can be unchecked: $((G signs).Enabled)"
     (G rate).Value = 70; Pick "${H}:hea"; "rate of another voice: $((G rate).Value)"; Pick "${B}:dfc"; $a = $hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'); "rate kept: $((G rate).Value), $($a.GetValue('AutoVoices')), main $($a.GetValue('VoiceRate')), all $($a.GetValue('Rates')), name '$((G rate).AccessibilityObject.Name)', value '$((G rate).AccessibilityObject.Value)'"; (G rate).Value = 50
-    function Packages { [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.PackagesWindow'), $any, $null, @(,$cat), $null) }
-    $pw = Packages; $s = G search $pw; $pl = G packages $pw
-    foreach ($q in 'иврит', 'русский', 'en-US', 'zzzz') { $s.Text = $q; "search '$q': $($pl.Items.Count), '$($pl.SelectedItem)', download $((G get $pw).Enabled), delete $((G drop $pw).Enabled)" }; $s.Text = ''
-    (G onlyLocal $pw).Checked = $true; "only downloaded: $($pl.Items.Count)"; $pw.Dispose()
+    (G tabs).SelectedIndex = 1; $s = G search; $pl = G packages
+    foreach ($q in 'иврит', 'русский', 'en-US', 'zzzz') { $s.Text = $q; "search '$q': $($pl.Items.Count), '$($pl.SelectedItem)', download $((G get).Enabled), delete $((G drop).Enabled)" }; $s.Text = ''
+    (G onlyLocal).Checked = $true; "only downloaded: $($pl.Items.Count)"; (G tabs).SelectedIndex = 0
     $c = $l; $seen = @(); while ($c) { if ($c.CanSelect -and $c.TabStop) { $seen += "$($c.GetType().Name):$($c.AccessibilityObject.Name)" }; $c = $w.GetNextControl($c, $true) }; 'Tab: ' + ($seen -join ' > ')
     $w.Dispose()
     foreach ($code in 'ru', 'en', 'he') {
-        Tongue $code; $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, $null), $null)
+        Tongue $code; $w = [Activator]::CreateInstance($asm.GetType('GoogleSapi.Manager.Window'), $any, $null, @($cat, 'ready', $false), $null)
         $w.StartPosition = 'Manual'; $w.Location = New-Object Drawing.Point -30000, -30000; $w.ShowInTaskbar = $false; $w.Show()
-        $texts = @(); $names = @(); $cut = @(); $q = New-Object Collections.Queue; $q.Enqueue($w)
-        while ($q.Count) { $c = $q.Dequeue(); foreach ($x in $c.Controls) { $q.Enqueue($x) }
-            if ($c -is [Windows.Forms.ButtonBase] -or $c -is [Windows.Forms.Label]) { $texts += $c.Text; if ($c.Right -gt $c.Parent.ClientSize.Width + 1 -or $c.Left -lt -1) { $cut += $c.Text } } }
-        $keys = $texts | ForEach-Object { if ($_ -match '&(.)') { $matches[1].ToLower() } else { "none:$_" } }
-        $c = (G language); while ($c) { if ($c.CanSelect -and $c.TabStop) { $names += $c.AccessibilityObject.Name }; $c = $w.GetNextControl($c, $true) }
-        "== ${code}: '$($w.Text)', right to left $($w.RightToLeftLayout), letters $($keys.Count), repeated: $(($keys | Group-Object | Where-Object Count -gt 1).Name -join ' '), cut off: $($cut -join ' | ')"; "   $($names -join ' > ')"; "   $((G status).Text)"; (G language).Items | ForEach-Object { "   $_" }
-        $pw = Packages; "   $((G packages $pw).SelectedItem)"; foreach ($s2 in 'иврит', 'hebrew', 'עברית') { (G search $pw).Text = $s2; "   search ${s2}: $((G packages $pw).Items.Count)" }; $pw.Dispose()
+        "== ${code}: '$($w.Text)', right to left $($w.RightToLeftLayout) $((G tabs).RightToLeftLayout)"
+        foreach ($page in (G tabs).TabPages) {
+            (G tabs).SelectedTab = $page; [Windows.Forms.Application]::DoEvents(); $texts = @((G close).Text); $names = @(); $cut = @(); $q = New-Object Collections.Queue; $q.Enqueue($page)
+            while ($q.Count) { $c = $q.Dequeue(); foreach ($x in $c.Controls) { $q.Enqueue($x) }
+                if ($c -is [Windows.Forms.ButtonBase] -or $c -is [Windows.Forms.Label]) { $texts += $c.Text; if ($c.Right -gt $c.Parent.ClientSize.Width + 1 -or $c.Left -lt -1) { $cut += $c.Text } } }
+            $keys = $texts | ForEach-Object { if ($_ -match '&(.)') { $matches[1].ToLower() } }
+            $c = G tabs; while ($c) { if ($c.CanSelect -and $c.TabStop) { $names += $c.AccessibilityObject.Name }; $c = $w.GetNextControl($c, $true) }
+            "  $($page.Text): letters $($keys.Count), repeated: $(($keys | Group-Object | Where-Object Count -gt 1).Name -join ' '), cut off: $($cut -join ' | ')"; "   $($names -join ' > ')" }
+        (G language).Items | ForEach-Object { "   $_" }; foreach ($s2 in 'иврит', 'hebrew', 'עברית') { (G search).Text = $s2; "   search ${s2}: $((G packages).Items.Count), $((G packages).SelectedItem)" }
         $w.Dispose()
     }
     Tongue 'ru'
@@ -78,7 +78,11 @@ try {
     Call Remove @($B); State 'deleted the last Russian package'; "  auto voices left: $($hk.OpenSubKey('Software\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes').GetValue('AutoVoices'))"
     Copy-App; Call Register; State 'update keeps the choice and deleted packages'
     Call Remove @($H); State 'deleted everything'
-    Call Fetch @($cat, $pk[$N], $noDownload); Call Add @($N, "$Temp\staging"); State 'downloaded one package'
+    # The files come from the folder of the NVDA add-on, the list is what the manager writes after trying them.
+    New-Item "$Temp\staging" -ItemType Directory -Force | Out-Null; $on = $asm.GetType('GoogleSapi.Manager.Online'); $two = [Array]::CreateInstance($pk[$N].GetType(), 2); $two[0] = $pk[$B].PSObject.BaseObject; $two[1] = $pk[$N].PSObject.BaseObject
+    foreach ($x in $B, $N) { Copy-Item "$app\voices\$x.zvoice" "$Temp\staging" }; $sum = $on.GetMethod('Describe', $any).Invoke($null, @("$Temp\staging", $two))
+    try { Call Add @("$Temp\staging", ('0' * 64)); 'BAD' } catch { "refused a changed list: $($_.Exception.Message)" }
+    Call Add @("$Temp\staging", $sum); State 'downloaded one package'; "   beside it: $((Get-ChildItem "$inst\voices" -File).Name -join ' ')"
     try { Call Remove @('..\x'); 'BAD' } catch { "refused bad name: $($_.Exception.Message)" }
     Call Unregister; "uninstalled: class $(Test-Path $cls), user key $(Test-Path HKCU:\Software\GoogleSapi)"; State 'after uninstall'
 } finally {

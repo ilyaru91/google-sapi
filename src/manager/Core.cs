@@ -9,17 +9,20 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Principal;
+using System.Text;
 using System.Text.RegularExpressions;
-using System.Web.Script.Serialization;
 using Microsoft.Win32;
 
 namespace GoogleSapi.Manager
 {
     sealed class Package
     {
-        public string Id, Url, Sha256, Needs, Language;
+        public string Id, FileId, Url, Sha256, Needs, Language;
         public long Size;
         public bool OnDisk;
+        public bool Recent;                // unknown when this program was built
+        public Edition Newer;              // found on the server, or null
+        Dictionary<string, object> source; // the entry in the catalogue
         public readonly List<Voice> Voices = new List<Voice>();
         public string Name
         {
@@ -29,8 +32,58 @@ namespace GoogleSapi.Manager
                 return L.Language(Language) + ", " + kind + (family == "multi" ? "" : " " + family);
             }
         }
+
+        public Package(Dictionary<string, object> entry)
+        {
+            source = entry;
+            Id = Catalog.Text(entry, "id"); FileId = Catalog.Text(entry, "fileId"); Url = Catalog.Text(entry, "url");
+            Sha256 = Catalog.Text(entry, "sha256Checksum").ToLowerInvariant(); Needs = Catalog.Text(entry, "dependentVoiceId");
+            // The list inside Chrome does not name it.
+            if (Needs == "" && Id.EndsWith("-seanet")) Needs = Id.Substring(0, Id.Length - 7);
+            Size = Convert.ToInt64(entry["compressedSize"]);
+        }
+
+        public int Revision { get { var m = Regex.Match(FileId, @"-r(\d{1,6})$"); return m.Success ? int.Parse(m.Groups[1].Value) : 0; } }
+
+        /// <summary>The same package of another revision. Its size and checksum are not known yet.</summary>
+        public Package At(int revision, int folder)
+        {
+            string id = Id + "-r" + revision, url = Regex.Replace(Url, "/[^/]+$", "/" + id + ".zvoice");
+            if (folder > 0) url = Regex.Replace(url, @"/tts/v(\d+)/", m => "/tts/v" + (int.Parse(m.Groups[1].Value) + folder) + "/");
+            return new Package(source) { FileId = id, Url = url, Sha256 = "", Size = 0, Language = Language };
+        }
+
+        /// <summary>As it is written beside the file and read by server\engine.js.</summary>
+        public Dictionary<string, object> Entry
+        {
+            get
+            {
+                var e = new Dictionary<string, object>(source);
+                e["fileId"] = FileId; e["url"] = Url; e["sha256Checksum"] = Sha256; e["compressedSize"] = Size; e["dependentVoiceId"] = Needs;
+                return e;
+            }
+        }
+
+        /// <summary>Keeps the voices that speak, under their names, and names the new ones after them.</summary>
+        public void SetSpeakers(List<Dictionary<string, object>> speaks)
+        {
+            var known = ((object[])source["speakers"]).Cast<Dictionary<string, object>>().ToList();
+            var list = known.Where(k => speaks.Any(s => Catalog.Text(s, "speaker") == Catalog.Text(k, "speaker"))).ToList();
+            int number = known.Count;
+            string pattern = known.Count > 0 ? Catalog.Text(known[0], "name") : Id;
+            foreach (var s in speaks.Where(s => !known.Any(k => Catalog.Text(k, "speaker") == Catalog.Text(s, "speaker"))))
+            {
+                number++;
+                string name = Regex.IsMatch(pattern, @"\d+") ? new Regex(@"\d+").Replace(pattern, number.ToString(), 1) : pattern + " " + number;
+                list.Add(new Dictionary<string, object> { { "speaker", Catalog.Text(s, "speaker") }, { "name", name }, { "gender", Catalog.Text(s, "gender") } });
+            }
+            source = new Dictionary<string, object>(source);
+            source["speakers"] = list.ToArray();
+        }
+
         public override string ToString()
         {
+            if (Newer != null) return L.F("{0}, {1:0.0} МБ, скачан, есть новая версия, голосов {2}", Name, Size / 1048576.0, Voices.Count);
             return L.F(OnDisk ? "{0}, {1:0.0} МБ, скачан, голосов {2}" : "{0}, {1:0.0} МБ, не скачан, голосов {2}", Name, Size / 1048576.0, Voices.Count);
         }
     }
@@ -48,37 +101,65 @@ namespace GoogleSapi.Manager
         public readonly Dictionary<string, Package> Packages = new Dictionary<string, Package>();
         public readonly List<Voice> Voices = new List<Voice>();
 
-        public Catalog(string file)
+        /// <summary>Where a package has been replaced by a newer one, its own entry lies beside it in the folder of voices.</summary>
+        public Catalog(string file, string voices = null)
         {
-            var json = (object[])new JavaScriptSerializer().DeserializeObject(File.ReadAllText(file));
-            foreach (Dictionary<string, object> p in json)
+            Include((object[])Online.Json().DeserializeObject(File.ReadAllText(file)), false);
+            if (voices == null || !Directory.Exists(voices)) return;
+            foreach (string own in Directory.GetFiles(voices, "*.json"))
             {
-                string id = Text(p, "id");
-                // These families need a newer engine than the one we have.
-                if (!Regex.IsMatch(id, "^[A-Za-z0-9_-]+$") || Regex.IsMatch(id, "locomel|lemonbalm", RegexOptions.IgnoreCase)) continue;
-                var m = Regex.Match(id, "^([a-z]{2,3})-([a-z]{2})(-|$)", RegexOptions.IgnoreCase);
-                if (!m.Success) continue;
-                var package = new Package { Id = id, Url = Text(p, "url"), Sha256 = Text(p, "sha256Checksum").ToLowerInvariant(),
-                    Size = Convert.ToInt64(p["compressedSize"]), Needs = Text(p, "dependentVoiceId") };
-                Packages[id] = package;
-                string language = m.Groups[1].Value.ToLowerInvariant() + "-" + m.Groups[2].Value.ToUpperInvariant();
-                int lcid = Lcid(language);
-                if (lcid == 0) continue;            // SAPI 5 has no code for this language
-                package.Language = language;
-                foreach (Dictionary<string, object> s in (object[])p["speakers"])
-                {
-                    string speaker = Text(s, "speaker");
-                    if (!Regex.IsMatch(speaker, "^[A-Za-z0-9_-]+$")) continue;
-                    var voice = new Voice { Id = id + ":" + speaker, Package = package, Language = language, Lcid = lcid, Gender = Text(s, "gender"),
-                        Name = Text(s, "name").Replace("Chrome OS", "Google") };
-                    Voices.Add(voice);
-                    package.Voices.Add(voice);
-                }
+                if (!File.Exists(Path.ChangeExtension(own, ".zvoice"))) continue;
+                Dictionary<string, object> entry;
+                try { entry = (Dictionary<string, object>)Online.Json().DeserializeObject(File.ReadAllText(own)); } catch (ArgumentException) { continue; } catch (InvalidCastException) { continue; }
+                if (Text(entry, "id") == Path.GetFileNameWithoutExtension(own)) Put(entry);
             }
-            Voices.Sort((a, b) => string.Compare(a.Language + a.Name, b.Language + b.Name, StringComparison.CurrentCultureIgnoreCase));
+            Sort();
         }
 
-        static string Text(Dictionary<string, object> d, string key)
+        /// <summary>Adds packages that are not here yet.</summary>
+        public void Include(object[] entries, bool recent = true)
+        {
+            foreach (Dictionary<string, object> e in entries)
+            {
+                if (Packages.ContainsKey(Text(e, "id"))) continue;
+                var p = Put(e);
+                if (p != null) p.Recent = recent;
+            }
+            // A package is of no use without the one it is built on.
+            foreach (var p in Packages.Values.Where(p => p.Needs != "" && !Packages.ContainsKey(p.Needs)).ToList()) Drop(p);
+            Sort();
+        }
+
+        void Sort() { Voices.Sort((a, b) => string.Compare(a.Language + a.Name, b.Language + b.Name, StringComparison.CurrentCultureIgnoreCase)); }
+        void Drop(Package p) { Packages.Remove(p.Id); Voices.RemoveAll(v => v.Package == p); }
+
+        Package Put(Dictionary<string, object> entry)
+        {
+            string id = Text(entry, "id");
+            // These families need a newer engine than the one we have, or a much faster computer.
+            if (!Regex.IsMatch(id, "^[A-Za-z0-9_-]+$") || Regex.IsMatch(id, "locomel|lemonbalm|darwinnrio", RegexOptions.IgnoreCase)) return null;
+            var m = Regex.Match(id, "^([a-z]{2,3})-([a-z]{2})(-|$)", RegexOptions.IgnoreCase);
+            if (!m.Success) return null;
+            var package = new Package(entry);
+            if (Packages.ContainsKey(id)) Drop(Packages[id]);
+            Packages[id] = package;
+            string language = m.Groups[1].Value.ToLowerInvariant() + "-" + m.Groups[2].Value.ToUpperInvariant();
+            int lcid = Lcid(language);
+            if (lcid == 0) return package;          // SAPI 5 has no code for this language
+            package.Language = language;
+            foreach (Dictionary<string, object> s in (System.Collections.IEnumerable)entry["speakers"])
+            {
+                string speaker = Text(s, "speaker");
+                if (!Regex.IsMatch(speaker, "^[A-Za-z0-9_-]+$")) continue;
+                var voice = new Voice { Id = id + ":" + speaker, Package = package, Language = language, Lcid = lcid, Gender = Text(s, "gender"),
+                    Name = Text(s, "name").Replace("Chrome OS", "Google") };
+                Voices.Add(voice);
+                package.Voices.Add(voice);
+            }
+            return package;
+        }
+
+        public static string Text(Dictionary<string, object> d, string key)
         {
             object v;
             return d.TryGetValue(key, out v) && v != null ? v.ToString() : "";
@@ -141,7 +222,7 @@ namespace GoogleSapi.Manager
 
         public static Catalog Load(string root)
         {
-            var c = new Catalog(Path.Combine(root, @"engine\voices.json"));
+            var c = new Catalog(Path.Combine(root, @"engine\voices.json"), Path.Combine(root, "voices"));
             Refresh(c);
             return c;
         }
@@ -190,41 +271,31 @@ namespace GoogleSapi.Manager
 
         // ---------------------------------------------------------------- ordinary rights
 
+        public static string Sum(string file)
+        {
+            using (var stream = File.OpenRead(file)) using (var sha = SHA256.Create())
+                return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant();
+        }
         static bool Matches(string file, Package p)
         {
             var info = new FileInfo(file);
-            if (!info.Exists || info.Length != p.Size) return false;
-            using (var stream = info.OpenRead()) using (var sha = SHA256.Create())
-                return BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "").ToLowerInvariant() == p.Sha256;
+            return info.Exists && info.Length == p.Size && p.Sha256 != "" && Sum(file) == p.Sha256;
         }
 
-        public static long BytesToDownload(Catalog c, Package package)
+        /// <summary>Whether this very file is already on the disk: in the program or in the NVDA add-on.</summary>
+        public static bool Have(Package p)
         {
-            long total = 0;
-            foreach (var p in c.Chain(package))
-            {
-                var here = new FileInfo(VoiceFile(Path.Combine(Installed, "voices"), p));
-                var nvda = new FileInfo(VoiceFile(NvdaVoices, p));
-                if (!(here.Exists && here.Length == p.Size) && !(nvda.Exists && nvda.Length == p.Size)) total += p.Size;
-            }
-            return total;
+            return p.Sha256 != "" && (Matches(VoiceFile(Path.Combine(Installed, "voices"), p), p) || Matches(VoiceFile(NvdaVoices, p), p));
         }
 
-        /// <summary>Gets missing packages into a private folder. Files the NVDA add-on already has are reused.</summary>
-        public static void Fetch(Catalog c, Package package, Action<int> progress)
+        /// <summary>Gets a package into the private folder, unless the program has it. True: it was downloaded.</summary>
+        public static bool Fetch(Package p, string folder, Action<long> progress)
         {
-            Directory.CreateDirectory(Staging);
-            long done = 0, total = BytesToDownload(c, package);
-            foreach (var p in c.Chain(package))
-            {
-                string target = VoiceFile(Staging, p), nvda = VoiceFile(NvdaVoices, p);
-                if (Matches(VoiceFile(Path.Combine(Installed, "voices"), p), p)) continue;
-                if (Matches(target, p)) { done += p.Size; continue; }
-                if (Matches(nvda, p)) { File.Copy(nvda, target, true); continue; }
-                long before = done;
-                Download(p, target, bytes => progress((int)Math.Min(100, (before + bytes) * 100 / Math.Max(1, total))));
-                done += p.Size;
-            }
+            string target = VoiceFile(folder, p), nvda = VoiceFile(NvdaVoices, p);
+            if (Matches(VoiceFile(Path.Combine(Installed, "voices"), p), p)) return false;
+            if (Matches(nvda, p)) { File.Copy(nvda, target, true); return false; }
+            Download(p, target, progress);
+            return true;
         }
 
         static void Download(Package p, string target, Action<long> progress)
@@ -253,6 +324,8 @@ namespace GoogleSapi.Manager
                         }
                     }
                 }
+                // The sum of a revision we found ourselves is not published. From here on it guards the file on its way into the program.
+                if (p.Sha256 == "" && new FileInfo(part).Length == p.Size) p.Sha256 = Sum(part);
                 if (!Matches(part, p)) throw new InvalidDataException(L.T("Файл скачался с ошибкой. Попробуйте ещё раз."));
                 File.Delete(target);
                 File.Move(part, target);
@@ -306,30 +379,53 @@ namespace GoogleSapi.Manager
 
         // ---------------------------------------------------------------- administrator rights
 
-        public static void Add(string id, string staging)
+        /// <summary>
+        /// Installs the packages described by add.json. The checksum of that file comes on the command line, straight from the manager
+        /// the user has just confirmed: the folder itself can be changed by any program of the user.
+        /// </summary>
+        public static void Add(string staging, string sum)
         {
             RequireInstalled();
-            var c = new Catalog(Path.Combine(Installed, @"engine\voices.json"));
-            var package = c.Packages[id];
+            byte[] list = File.ReadAllBytes(Path.Combine(staging, "add.json"));
+            using (var sha = SHA256.Create())
+                if (BitConverter.ToString(sha.ComputeHash(list)).Replace("-", "").ToLowerInvariant() != sum) throw new InvalidDataException(L.T("Файл голоса повреждён."));
             string voices = Path.Combine(Installed, "voices");
             Directory.CreateDirectory(voices);
-            foreach (var p in c.Chain(package))
+            var packages = ((object[])Online.Json().DeserializeObject(Encoding.UTF8.GetString(list))).Select(e => new Package((Dictionary<string, object>)e)).ToList();
+            var ready = new List<Package>();
+            try
             {
-                string target = VoiceFile(voices, p);
-                if (Matches(target, p)) continue;
-                // Copy first, check the protected copy: the source can be changed by any program of the user.
-                string temporary = target + ".new";
-                try
+                // First everything is copied and the protected copies are checked, then all of them change places at once:
+                // packages of different revisions do not work together.
+                foreach (var p in packages)
                 {
-                    File.Copy(VoiceFile(staging, p), temporary, true);
-                    if (!Matches(temporary, p)) throw new InvalidDataException(L.T("Файл голоса повреждён."));
-                    File.Delete(target);
-                    File.Move(temporary, target);
+                    if (!Regex.IsMatch(p.Id, "^[A-Za-z0-9_-]+$") || !Regex.IsMatch(p.FileId, "^[A-Za-z0-9_-]+$")) throw new InvalidDataException(L.T("Ошибка в каталоге голосов."));
+                    File.WriteAllText(EntryFile(voices, p) + ".new", Online.Json().Serialize(p.Entry), new UTF8Encoding(false));
+                    ready.Add(p);
+                    if (Matches(VoiceFile(voices, p), p)) continue;
+                    File.Copy(VoiceFile(staging, p), VoiceFile(voices, p) + ".new", true);
+                    if (!Matches(VoiceFile(voices, p) + ".new", p)) throw new InvalidDataException(L.T("Файл голоса повреждён."));
                 }
-                finally { File.Delete(temporary); }
+                // The entries last: a changed entry tells the running engine to take the new files.
+                foreach (string file in ready.Select(p => VoiceFile(voices, p)).Concat(ready.Select(p => EntryFile(voices, p))))
+                    {
+                        if (!File.Exists(file + ".new")) continue;
+                        File.Delete(file);
+                        File.Move(file + ".new", file);
+                    }
             }
-            Refresh(c);
-            EnsureToken(c);
+            finally { foreach (var p in ready) { File.Delete(VoiceFile(voices, p) + ".new"); File.Delete(EntryFile(voices, p) + ".new"); } }
+            EnsureToken(Load(Installed));
+        }
+        static string EntryFile(string root, Package p) { return Path.Combine(root, p.Id + ".json"); }
+
+        /// <summary>Before 1.9 packages had no entry of their own: they were those the program came with.</summary>
+        static void DescribeOld()
+        {
+            string voices = Path.Combine(Installed, "voices");
+            foreach (var p in Load(Installed).Packages.Values)
+                if (File.Exists(VoiceFile(voices, p)) && !File.Exists(EntryFile(voices, p)) && new FileInfo(VoiceFile(voices, p)).Length == p.Size)
+                    File.WriteAllText(EntryFile(voices, p), Online.Json().Serialize(p.Entry), new UTF8Encoding(false));
         }
 
         /// <summary>One voice for all programs. Appears together with the first package and always names a voice that exists.</summary>
@@ -384,7 +480,11 @@ namespace GoogleSapi.Manager
             foreach (var p in c.WithDependents(c.Packages[id])) p.OnDisk = false;
             // Choose another voice first: a screen reader must never be left with a voice that is gone.
             EnsureToken(c);
-            foreach (var p in c.WithDependents(c.Packages[id])) File.Delete(VoiceFile(Path.Combine(Installed, "voices"), p));
+            foreach (var p in c.WithDependents(c.Packages[id])) 
+            {
+                File.Delete(VoiceFile(Path.Combine(Installed, "voices"), p));
+                File.Delete(EntryFile(Path.Combine(Installed, "voices"), p));
+            }
         }
 
         static void RequireInstalled()
@@ -424,7 +524,10 @@ namespace GoogleSapi.Manager
                     // Not Uri.AbsoluteUri: the CLR does not understand %20 here and reports "file not found".
                     server.SetValue("CodeBase", "file:///" + dll.Replace('\\', '/'));
                 }
+            DescribeOld();
             EnsureToken(Load(Installed));
+            if (Hive == RegistryHive.LocalMachine) Background.Schedule();
+            Pronunciation.Share();
             // Before 1.4 the program installed itself. Now the installer has its own entry in the list of programs.
             using (var hive = Machine(RegistryView.Registry64)) hive.DeleteSubKeyTree(UninstallKey, false);
             File.Delete(OldShortcut);
@@ -434,6 +537,7 @@ namespace GoogleSapi.Manager
         public static void Unregister()
         {
             RequireInstalled();
+            if (Hive == RegistryHive.LocalMachine) Background.Unschedule();
             foreach (var view in Views)
                 using (var hive = Machine(view))
                 {
