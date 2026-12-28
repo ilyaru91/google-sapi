@@ -19,7 +19,7 @@ $t = [Diagnostics.Stopwatch]::StartNew(); $news = (T News).GetMethod('Check', $a
 "news in $($t.ElapsedMilliseconds) ms: $($news.GetType().GetProperty('Text').GetValue($news)) problem: $p"; if ($p) { throw 'not checked' }
 foreach ($e in (F $news 'Voices')) { "  $((F $e 'Revision')) $((F $e 'Bytes')) bytes, $($e.GetType().GetProperty('Title').GetValue($e))" }
 if ((F $news 'Voices').Count -ne 3) { throw 'three languages have newer voices' }
-Add-Type -ReferencedAssemblies "$i\GoogleSapi.exe" -TypeDefinition 'public static class Nothing { public static void Do(int x) { } public static void Start(object x) { } }' -EA SilentlyContinue
+Add-Type -TypeDefinition 'public static class Nothing { public static void Do(int x) { } public static void Start(object x) { } }'
 $on = T Online; $all = New-Object Collections.ArrayList; $needed = [string[]]('ru-ru-x-multi:dfc', 'he-il-x-multi:hea', 'en-au-x-multi:afh', 'en-au-x-multi-seanet:afh')
 $say = [Delegate]::CreateDelegate([Action`1].MakeGenericType((T Edition)), [Nothing].GetMethod('Start')); $step = [Delegate]::CreateDelegate([Action[int]], [Nothing].GetMethod('Do'))
 $stage = "$env:TEMP\stage"; New-Item $stage -ItemType Directory -Force | Out-Null
