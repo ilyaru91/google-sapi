@@ -56,20 +56,61 @@ function decodePcm(event) {
 
 const UNSUPPORTED = /locomel|lemonbalm/i;
 
+/**
+ * Folders with engines, the newest first. One comes with the program, in "engine". The manager puts newer ones
+ * into "engines\\<version>" beside it, after trying them. The older ones stay in case the newest does not start.
+ */
+function runtimes(engineDir) {
+  const list = [], add = dir => {
+    try { list.push([dir, JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')).version.split('.').map(Number)]); } catch { /* not an engine */ }
+  };
+  add(engineDir);
+  const more = path.join(engineDir, '..', 'engines');
+  try { for (const name of fs.readdirSync(more)) if (/^\d+(\.\d+)+$/.test(name)) add(path.join(more, name)); } catch { /* there are none */ }
+  return list.sort(([, a], [, b]) => b[0] - a[0] || b[1] - a[1]).map(([dir]) => path.resolve(dir));
+}
+
+// An engine writes its log to the output, and this process may have none. Google's file stays as it is:
+// it only gets an fs and a console that say nothing.
+function loadBindings(file) {
+  const quiet = () => {}, load = require('module').createRequire(file);
+  const silentFs = { ...fs, writeSync: (fd, ...rest) => fd === 1 || fd === 2 ? 0 : fs.writeSync(fd, ...rest) };
+  const silentConsole = { log: quiet, warn: quiet, error: quiet, info: quiet, debug: quiet };
+  const module = { exports: {} };
+  require('vm').compileFunction(fs.readFileSync(file, 'utf8'), ['module', 'exports', 'require', '__filename', '__dirname', 'console'], { filename: file })
+    (module, module.exports, id => /^(node:)?fs$/.test(id) ? silentFs : load(id), file, path.dirname(file), silentConsole);
+  return module.exports;
+}
+
 class Engine {
-  constructor(engineDir, voicesDir) {
+  constructor(engineDir, voicesDir, dirs = runtimes(engineDir)) {
     this.voicesDir = voicesDir;
-    this.engineDir = engineDir;
+    this.dirs = dirs;
     this.packages = new Map(JSON.parse(fs.readFileSync(path.join(engineDir, 'voices.json'), 'utf8')).map(p => [p.id, p]));
     this.installed = new Map();
     this.pipeline = '';
     this.M = null;
   }
 
+  /** Starts the newest engine that starts. */
   async load() {
-    const factory = require(path.join(this.engineDir, 'bindings_main.js'));
-    this.M = await factory({ print() {}, printErr() {} });
-    this.M.FS.mkdir('/voices');
+    for (;;) {
+      try {
+        if (!this.dirs.length) throw new Error('no engine');
+        this.M = await loadBindings(path.join(this.dirs[0], 'bindings_main.js'))({});
+        this.M.FS.mkdir('/voices');
+        return;
+      } catch (e) { if (!await this.older(false)) throw e; }
+    }
+  }
+  /** Gives up the engine in use for the one before it. False: there is none. */
+  async older(load = true) {
+    if (this.dirs.length < 2) return false;
+    this.dirs = this.dirs.slice(1);
+    this.installed.clear();
+    this.pipeline = '';
+    if (load) await this.load();
+    return true;
   }
 
   _put(bytes) {
@@ -158,4 +199,4 @@ class Engine {
   }
 }
 
-module.exports = { Engine, encodeRequest, encodeSpeaker, SAMPLE_RATE };
+module.exports = { runtimes, Engine, encodeRequest, encodeSpeaker, SAMPLE_RATE };

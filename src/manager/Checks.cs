@@ -15,17 +15,19 @@ namespace GoogleSapi.Manager
     sealed class News
     {
         public Release Program;
+        public SpeechEngine Engine;
         public List<Edition> Voices = new List<Edition>();
         public List<Package> Fresh = new List<Package>();
         public Exception Problem;          // something could not be checked
 
-        public bool Empty { get { return Program == null && Voices.Count == 0 && Fresh.Count == 0; } }
+        public bool Empty { get { return Program == null && Engine == null && Voices.Count == 0 && Fresh.Count == 0; } }
         public string Text
         {
             get
             {
                 var parts = new List<string>();
                 if (Program != null) parts.Add(L.F("Доступна версия программы {0}.", Updater.Short(Program.Version)));
+                if (Engine != null) parts.Add(L.F("Вышел новый речевой движок: {0}.", Engine.Version));
                 if (Voices.Count > 0) parts.Add(L.F("Обновились голоса: {0}.", string.Join("; ", Voices.Select(v => v.Title))));
                 if (Fresh.Count > 0) parts.Add(L.F("Новые голоса: {0}.", string.Join("; ", Fresh.Select(p => p.Name))));
                 return string.Join(" ", parts);
@@ -38,7 +40,8 @@ namespace GoogleSapi.Manager
             Action<Action> part = work => { try { work(); } catch (Exception e) { news.Problem = e; } };
             part(() => news.Program = Updater.Check());
             part(() => news.Voices = Online.Updates(c));
-            part(() => { Online.RefreshList(); c.Include(Online.SavedList()); });
+            // Without a voice there is nothing to try an engine with.
+            part(() => { var e = Online.RefreshList(); if (e.IsNews && c.Voices.Any(v => v.Package.OnDisk)) news.Engine = e; c.Include(Online.SavedList()); });
             var languages = new HashSet<string>(c.Voices.Where(v => v.Package.OnDisk).Select(v => v.Language));
             news.Fresh = c.Packages.Values.Where(p => p.Recent && !p.OnDisk && languages.Contains(p.Language)).ToList();
             return news;

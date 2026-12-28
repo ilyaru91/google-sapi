@@ -165,16 +165,32 @@ namespace GoogleSapi.Manager
 
         static Dictionary<string, List<Dictionary<string, object>>> Try(string folder, Edition e)
         {
-            var info = new ProcessStartInfo(Path.Combine(Core.Installed, "node.exe"), string.Format("\"{0}\" \"{1}\" \"{2}\" \"{3}\"",
-                Path.Combine(Core.Installed, @"server\check.js"), Path.Combine(Core.Installed, "engine"), Path.Combine(Core.Installed, "voices"), folder))
+            string output = Check("", folder, 180, delegate { });
+            if (output == null) return null;
+            var data = Json().Deserialize<Dictionary<string, List<Dictionary<string, object>>>>(output);
+            return e.Files.All(f => data.ContainsKey(f.Id)) ? data : null;
+        }
+
+        /// <summary>Runs server\check.js. Null: what is in the folder does not fit. Waiting is called all the time and may throw.</summary>
+        public static string Check(string kind, string folder, int seconds, Action waiting)
+        {
+            var info = new ProcessStartInfo(Path.Combine(Core.Installed, "node.exe"), string.Format("\"{0}\" {1}\"{2}\" \"{3}\" \"{4}\"",
+                Path.Combine(Core.Installed, @"server\check.js"), kind, Path.Combine(Core.Installed, "engine"), Path.Combine(Core.Installed, "voices"), folder))
                 { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 };
             using (var p = Process.Start(info))
             {
-                var output = p.StandardOutput.ReadToEndAsync();
-                if (!p.WaitForExit(180000)) { p.Kill(); return null; }
-                if (p.ExitCode != 0) return null;
-                var data = Json().Deserialize<Dictionary<string, List<Dictionary<string, object>>>>(output.Result);
-                return e.Files.All(f => data.ContainsKey(f.Id)) ? data : null;
+                try
+                {
+                    var output = p.StandardOutput.ReadToEndAsync();
+                    var time = Stopwatch.StartNew();
+                    while (!p.WaitForExit(200))
+                    {
+                        waiting();
+                        if (time.Elapsed.TotalSeconds > seconds) return null;
+                    }
+                    return p.ExitCode == 0 ? output.Result : null;
+                }
+                finally { if (!p.HasExited) p.Kill(); }
             }
         }
 
@@ -184,7 +200,20 @@ namespace GoogleSapi.Manager
         /// Packages nobody knew when this program was built. Chrome's own speech component has a list of voices in it; only that list is read, not the 25 MB around it.
         /// It has no Russian and no Hebrew.
         /// </summary>
-        public static void RefreshList()
+        public static SpeechEngine RefreshList()
+        {
+            var component = Component();
+            string version = component.Version.ToString();
+            if (File.Exists(ListFile) && (Json().DeserializeObject(File.ReadAllText(ListFile)) as Dictionary<string, object> ?? new Dictionary<string, object>()).Contains(new KeyValuePair<string, object>("version", version))) return component;
+            string voices = FileInside(component.Url, component.Size, "voices.json");
+            Json().DeserializeObject(voices);       // throws if it is not what we expect
+            Directory.CreateDirectory(Path.GetDirectoryName(ListFile));
+            File.WriteAllText(ListFile, "{\"version\":\"" + version + "\",\"voices\":" + voices + "}", new UTF8Encoding(false));
+            return component;
+        }
+
+        /// <summary>The newest speech component of Chrome: the engine and the list of voices.</summary>
+        static SpeechEngine Component()
         {
             const string id = "bjbcblmdcnggnibecjikpoljcgkbgphl";
             string question = "{\"request\":{\"@os\":\"win\",\"@updater\":\"chrome\",\"acceptformat\":\"crx3\",\"app\":[{\"appid\":\"" + id + "\",\"updatecheck\":{},\"version\":\"0.0.0.0\"}],"
@@ -200,14 +229,13 @@ namespace GoogleSapi.Manager
                 using (var response = request.GetResponse()) using (var reader = new StreamReader(response.GetResponseStream(), Encoding.UTF8)) answer = reader.ReadToEnd();
             }
             catch (WebException) { throw Unavailable(); }
-            string version = Match(answer, "\"manifest\":\\{\"version\":\"([0-9.]+)\""), folder = Match(answer, "\"(https://dl\\.google\\.com/[A-Za-z0-9_./-]+/)\""),
-                name = Match(answer, "\"name\":\"([A-Za-z0-9_.-]+)\"");
-            long size = long.Parse(Match(answer, "\"size\":([0-9]{1,12})"));
-            if (File.Exists(ListFile) && (Json().DeserializeObject(File.ReadAllText(ListFile)) as Dictionary<string, object> ?? new Dictionary<string, object>()).Contains(new KeyValuePair<string, object>("version", version))) return;
-            string voices = FileInside(folder + name, size, "voices.json");
-            Json().DeserializeObject(voices);       // throws if it is not what we expect
-            Directory.CreateDirectory(Path.GetDirectoryName(ListFile));
-            File.WriteAllText(ListFile, "{\"version\":\"" + version + "\",\"voices\":" + voices + "}", new UTF8Encoding(false));
+            return new SpeechEngine
+            {
+                Version = new Version(Match(answer, "\"manifest\":\\{\"version\":\"([0-9]+(?:\\.[0-9]+)+)\"")),
+                Url = Match(answer, "\"(https://dl\\.google\\.com/[A-Za-z0-9_./-]+/)\"") + Match(answer, "\"name\":\"([A-Za-z0-9_.-]+)\""),
+                Size = long.Parse(Match(answer, "\"size\":([0-9]{1,9})")),
+                Sha256 = Match(answer, "\"hash_sha256\":\"([0-9a-f]{64})\"")
+            };
         }
 
         static string Match(string text, string pattern)
@@ -278,13 +306,12 @@ namespace GoogleSapi.Manager
         public static JavaScriptSerializer Json() { return new JavaScriptSerializer { MaxJsonLength = 20000000 }; }
 
         static string Mark(List<Package> files) { return string.Join("+", files.Select(p => p.FileId)); }
-        static string Engine { get { return (string)Json().Deserialize<Dictionary<string, object>>(File.ReadAllText(Path.Combine(Core.Installed, @"engine\manifest.json")))["version"]; } }
         /// <summary>Editions that did not speak with this engine: "version|edition|edition|".</summary>
         static string Unfit
         {
             get
             {
-                string start = Engine + "|";
+                string start = SpeechEngine.Current + "|";
                 using (var key = Registry.CurrentUser.OpenSubKey(SettingsKey))
                 {
                     string all = key == null ? null : key.GetValue("Unfit") as string;
