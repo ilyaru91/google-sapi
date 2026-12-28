@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+﻿param($Then = 'ci\new19.ps1')
+$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $i = "$env:ProgramFiles\GoogleSapi"; New-Item "$i\voices" -ItemType Directory -Force | Out-Null; Copy-Item devdata\voices\*.zvoice "$i\voices"
 Start-Process "$i\GoogleSapi.exe" '--register' -Wait
 $k = 'HKLM:\SOFTWARE\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'
@@ -18,4 +19,4 @@ Get-FileHash out\release\* | ForEach-Object { "$($_.Hash) $($_.Path)" }
 
 # This process still holds the engine of the old version, as NVDA does until its restart. A new one loads the new engine.
 powershell -NoProfile -ExecutionPolicy Bypass -File ci\rates.ps1; if ($LASTEXITCODE) { throw 'the rate has no effect' }
-powershell -NoProfile -ExecutionPolicy Bypass -File ci\new19.ps1; if ($LASTEXITCODE) { throw '1.9 tests failed' }
+powershell -NoProfile -ExecutionPolicy Bypass -File $Then; if ($LASTEXITCODE) { throw '1.9 tests failed' }

@@ -20,6 +20,17 @@ jobs:
           out/app/node.exe ci/stress.js "$V"
       - shell: powershell
         run: ./ci/update.ps1
+  engine:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./ci/prepare.ps1
+      - shell: bash
+        run: ./build.sh
+      - shell: powershell
+        run: ./ci/update.ps1 -Then ci/engine19.ps1
   window:
     runs-on: windows-2022
     timeout-minutes: 20
