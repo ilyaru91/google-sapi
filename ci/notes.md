@@ -1,7 +1,7 @@
-**English**: the "Updates and language" tab has a new button, "Version information". It shows the versions of the program, the speech engine and each downloaded voice package. To update, press "Check for updates", then restart NVDA.
+**English**: one alphabet can now have voices of several languages, for example English and French for Latin letters, or Russian and Ukrainian for Cyrillic. Add them one after another with "Use for Latin", and the words of the sentence show which one reads. If the language is not clear, as in a single name, the main voice reads, or the one you choose with "Unclear language is read by this voice". Nothing changes if every alphabet has one voice. To update, press "Check for updates", then restart NVDA.
 
-**Русский**: на вкладке «Обновления и язык» появилась кнопка «Информация о версиях». Она показывает версии программы, речевого движка и каждого скачанного пакета голосов. Чтобы обновить, нажмите «Проверить обновления», затем перезапустите NVDA.
+**Русский**: одному алфавиту теперь можно дать голоса нескольких языков, например латинице английский и французский, кириллице русский и украинский. Включите их по очереди кнопкой «Включить в переключение», и программа выберет голос по словам предложения. Если язык непонятен, например в отдельном имени, читает основной голос или тот, который вы выбрали кнопкой «Если язык непонятен, читает этот». Если на алфавит один голос, ничего не меняется. Чтобы обновить, нажмите «Проверить обновления», затем перезапустите NVDA.
 
-**עברית**: בלשונית "עדכונים ושפה" יש כפתור חדש, "מידע על גרסאות". הוא מציג את הגרסאות של התוכנה, של מנוע הדיבור ושל כל חבילת קולות שהורדה. כדי לעדכן יש ללחוץ על "בדיקת עדכונים" ואז להפעיל מחדש את NVDA.
+**עברית**: לאלפבית אחד אפשר עכשיו לתת קולות של כמה שפות, למשל אנגלית וצרפתית לאותיות לטיניות, או רוסית ואוקראינית לקיריליות. מוסיפים אותם זה אחר זה בכפתור "שימוש עבור", והתוכנה בוחרת קול לפי מילות המשפט. כשהשפה אינה ברורה, למשל בשם בודד, קורא הקול הראשי, או הקול שנבחר בכפתור "קול זה קורא כשהשפה אינה ברורה". אם לכל אלפבית יש קול אחד, דבר לא משתנה. כדי לעדכן יש ללחוץ על "בדיקת עדכונים" ואז להפעיל מחדש את NVDA.
 
-`GoogleSapi-1.10.zip` is only for the updater of version 1.3.
+`GoogleSapi-1.11.zip` is only for the updater of version 1.3.
