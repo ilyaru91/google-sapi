@@ -8,7 +8,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        voice: ['ru-ru-x-multi-seanet:dfc']
+        voice: ['ru-ru dfc 57 57', 'he-il hea 20 20', 'en-au afh 67 67']
     steps:
       - uses: actions/checkout@v4
       - shell: bash
@@ -17,9 +17,7 @@ jobs:
           C=6ad208559b5bd3de42d7f51ed4ceee81b5cbe0ad; P=Google-TTS-For-NVDA
           curl -sSfL https://codeload.github.com/phamhungvuong302/$P/tar.gz/$C | tar xz & curl -sSfL https://codeload.github.com/phamhungvuong302/$P/tar.gz/refs/tags/v1.0 | tar xz & wait
           mkdir -p e v; for d in $P-*; do cp -r $d/googleTtsForNvda/synthDrivers/googleTtsForNvda/WasmTtsEngine/2* e/; done; cp e/20261110.1/voices.json e/20260917.1/voices.json
-          node -e '
-          const l=JSON.parse(require("fs").readFileSync("e/20261110.1/voices.json"));const want=new Set([process.env.VOICE.split(":")[0]]);
-          for(const p of l)if(want.has(p.id)&&p.dependentVoiceId)want.add(p.dependentVoiceId);
-          for(const p of l)if(want.has(p.id))console.log(p.id,p.url,p.sha256Checksum)' > list
-          while read i u s; do curl -sSfL "$u" -o v/$i.zvoice; echo "$s *v/$i.zvoice" | sha256sum -c -; done < list
-          node ci/probe.js
+          read l s b n <<< "$VOICE"
+          for i in 1 2; do for e in e/20260917.1 e/20261110.1; do for d in 0 1 2; do timeout 60 node ci/natural.js $l $s $((b+d)) $((n+d)) $e || echo "NAT exit $?"; done; done; done
+          timeout 60 node ci/natural.js $l $s $b $((n+2)) e/20260917.1; timeout 60 node ci/natural.js $l $s $((b+2)) $((n+2)) e/20261110.1 show | grep NF
+          (cd v$((b+2))_$((n+2)); for f in *.zvoice; do unzip -l $f | head -30 | sed 's/^/ZL /'; unzip -p $f '*backend_pipeline.textproto' | head -c 1500 | sed 's/^/TP /'; done) || true
