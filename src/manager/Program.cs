@@ -27,6 +27,7 @@ namespace GoogleSapi.Manager
                     case "--register": Core.Register(); return 0;
                     case "--unregister": Core.Unregister(); return 0;
                     case "--add": Core.Add(args[1], args[2]); return 0;
+                    case "--engine": SpeechEngine.Add(args[1], args[2]); return 0;
                     case "--remove": Core.Remove(args[1]); return 0;
                     case "--first":
                         // The language of the installer, unless the user has already chosen another one here.

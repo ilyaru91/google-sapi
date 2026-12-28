@@ -294,13 +294,14 @@ namespace GoogleSapi.Manager
             string target = VoiceFile(folder, p), nvda = VoiceFile(NvdaVoices, p);
             if (Matches(VoiceFile(Path.Combine(Installed, "voices"), p), p)) return false;
             if (Matches(nvda, p)) { File.Copy(nvda, target, true); return false; }
-            Download(p, target, progress);
+            p.Sha256 = Download(p.Url, p.Size, p.Sha256, target, progress);
             return true;
         }
 
-        static void Download(Package p, string target, Action<long> progress)
+        /// <summary>Returns the checksum. An empty one means it is not known: then the size alone is compared.</summary>
+        public static string Download(string url, long size, string sum, string target, Action<long> progress)
         {
-            var uri = new Uri(p.Url);
+            var uri = new Uri(url);
             if (uri.Scheme != "https" || uri.Host != "dl.google.com") throw new InvalidDataException(L.T("Неожиданный адрес для скачивания."));
             var request = (HttpWebRequest)WebRequest.Create(uri);
             request.AllowAutoRedirect = false;
@@ -318,17 +319,18 @@ namespace GoogleSapi.Manager
                         for (int n; (n = input.Read(buffer, 0, buffer.Length)) > 0;)
                         {
                             have += n;
-                            if (have > p.Size) throw new InvalidDataException(L.T("Файл больше, чем должен быть."));
+                            if (have > size) throw new InvalidDataException(L.T("Файл больше, чем должен быть."));
                             output.Write(buffer, 0, n);
                             progress(have);
                         }
                     }
                 }
                 // The sum of a revision we found ourselves is not published. From here on it guards the file on its way into the program.
-                if (p.Sha256 == "" && new FileInfo(part).Length == p.Size) p.Sha256 = Sum(part);
-                if (!Matches(part, p)) throw new InvalidDataException(L.T("Файл скачался с ошибкой. Попробуйте ещё раз."));
+                string real = Sum(part);
+                if (new FileInfo(part).Length != size || sum != "" && sum != real) throw new InvalidDataException(L.T("Файл скачался с ошибкой. Попробуйте ещё раз."));
                 File.Delete(target);
                 File.Move(part, target);
+                return real;
             }
             finally { File.Delete(part); }
         }
@@ -487,7 +489,7 @@ namespace GoogleSapi.Manager
             }
         }
 
-        static void RequireInstalled()
+        public static void RequireInstalled()
         {
             if (!RunsInstalled) throw new InvalidOperationException(L.T("Сначала установите программу."));
         }
@@ -550,7 +552,7 @@ namespace GoogleSapi.Manager
             Registry.CurrentUser.DeleteSubKeyTree(@"Software\GoogleSapi", false);
             StopServer(Installed);
             string voices = Path.Combine(Installed, "voices");
-            if (Directory.Exists(voices)) Directory.Delete(voices, true);
+            foreach (string folder in new[] { voices, SpeechEngine.Folder }) if (Directory.Exists(folder)) Directory.Delete(folder, true);
             CleanOld();
             foreach (string file in new[] { "node.exe", "GoogleSapiEngine.dll" }) DeleteNowOrLater(Path.Combine(Installed, file));
             // If a program still holds the engine, its folder goes at the next start of Windows.

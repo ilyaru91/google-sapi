@@ -11,7 +11,7 @@ cp src/server/*.js out/app/server/
 mkdir -p out/obj; echo "[assembly: System.Reflection.AssemblyVersion(\"$VERSION.0.0\")]" > out/obj/Version.cs
 $CSC -nologo -target:library -platform:anycpu -optimize+ -warn:4 -codepage:65001 '-out:out\app\GoogleSapiEngine.dll' 'src\sapi\*.cs' 'out\obj\Version.cs'
 manager() { $CSC -nologo -target:winexe -platform:x64 -optimize+ -warn:4 -codepage:65001 '-win32manifest:src\manager\app.manifest' "-out:$1" $2 \
-  -r:System.Web.Extensions.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:Microsoft.CSharp.dll -r:System.Core.dll \
+  -r:System.Web.Extensions.dll -r:System.Windows.Forms.dll -r:System.Drawing.dll -r:System.IO.Compression.dll -r:Microsoft.CSharp.dll -r:System.Core.dll \
   '-resource:src\manager\languages.tsv,languages.tsv' 'src\manager\*.cs' 'out\obj\Version.cs'; }
 manager 'out\app\GoogleSapi.exe'
 cp vendor/node/LICENSE out/app/licenses/node.txt

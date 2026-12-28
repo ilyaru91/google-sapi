@@ -53,7 +53,7 @@ class Host {
     }
     if (this.retired) this.fail(new Error('replaced'));
   }
-  /** The manager has put a newer package on the disk: get ready beside the engine that speaks now, then take its place. */
+  /** The manager has put a newer engine or package on the disk: get ready beside the engine that speaks now, then take its place. */
   renew() {
     const now = stamp(this.key);
     // One language at a time: for a moment both the old engine and the new one are in memory.
@@ -79,7 +79,9 @@ class Host {
     this.next();
   }
 }
-const stamp = key => ['', '-seanet'].map(x => { try { return fs.statSync(path.join(voices, key + x + '.json')).mtimeMs; } catch { return 0; } }).join();
+const { runtimes } = require('./engine.js');
+// Changes when the manager has put a newer engine or package on the disk.
+const stamp = key => runtimes(engine)[0] + ['', '-seanet'].map(x => { try { return fs.statSync(path.join(voices, key + x + '.json')).mtimeMs; } catch { return 0; } }).join();
 let renewing = false;
 const family = voice => voice.slice(0, voice.indexOf(':')).replace(/-seanet$/, '');
 function host(voice) {

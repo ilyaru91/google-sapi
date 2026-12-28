@@ -7,6 +7,7 @@ const GAIN = 1.25;
 const engine = new Engine(workerData.engine, workerData.voices);
 const ready = engine.load();
 const warmed = new Set();
+let proved = false;       // this engine has spoken at least once
 
 // Natural voices ignore the engine's pitch setting. Resampling changes their pitch;
 // the engine is asked for a correspondingly different speed, so the tempo stays put.
@@ -84,6 +85,7 @@ function speak(job) {
       const start = at16(w.index);
       return [Math.max(0, Math.round(w.at * SAMPLE_RATE / shift) - trimmer.cut), start, at16(w.index + w.length) - start];
     });
+    if (data) proved = true;
     if (data || marks.length) parentPort.postMessage({ id: job.id, pcm: data, marks }, data ? [data.buffer] : []);
   }
   const rest = pack(trimmer.finish());
@@ -102,18 +104,30 @@ function speak(job) {
 parentPort.on('message', async job => {
   try {
     await ready;
+    await attempt(job);
+  } catch (e) {
+    parentPort.postMessage({ id: job.id, error: String(e && e.message || e) });
+  }
+});
+
+async function attempt(job) {
+  try {
     if (job.warm) {
       if (!warmed.has(job.voice)) {
         for (const _ of engine.speak(job.voice, '1', 1, 1));
         warmed.add(job.voice);
+        proved = true;
       }
       parentPort.postMessage({ id: job.id, done: true, samples: 0 });
       return;
     }
     const samples = speak(job);
     warmed.add(job.voice);
+    proved = true;
     parentPort.postMessage({ id: job.id, done: true, samples });
   } catch (e) {
-    parentPort.postMessage({ id: job.id, error: String(e && e.message || e) });
+    // An engine that has never spoken may be a bad new one: the one before it takes over.
+    if (proved || !await engine.older()) throw e;
+    await attempt(job);
   }
-});
+}

@@ -43,11 +43,13 @@ downloaded voice. Natural packages work only together with the standard package 
 downloaded automatically.
 
 Updates
-Once a day, and when the manager opens, the program looks for three things: its own new version, new versions of the
+Once a day, and when the manager opens, the program looks for four things: its own new version, a new speech engine of Google, new versions of the
 downloaded voices, and new voices for the downloaded languages. If there is something, Windows shows a notification,
 only once for the same thing. Nothing is installed by itself: click the notification, or press "Check for updates"
 on the "Updates and language" tab. The daily check can be turned off there.
 Each voice is first downloaded and tried. If a new version does not work with our engine, the previous one stays.
+A new engine is first tried with all downloaded voices. If any of them does not speak or becomes slower, the previous
+engine stays. The engine that comes with the program is always kept: if a newer one does not start, it speaks instead.
 New versions are found for all languages. Google gives a list of entirely new voices only for the languages of Chrome,
 without Russian and Hebrew: new voices for these appear if Google adds them to a package you already have.
 

@@ -1,11 +1,18 @@
 'use strict';
-// Tries downloaded packages before they are installed. Not every new package works with this engine.
+// Tries what has been downloaded before it is installed.
+//
+// Packages: not every new one works with the engine in use.
 //   node check.js <engineDir> <voicesDir> <folder with the new packages and add.json>
 // Prints {"package": [{"speaker", "gender"}, ...]}: the voices that really speak. Any error means the packages do not fit.
+//
+// An engine: every downloaded voice must speak with it, with word positions, and not slower than now.
+//   node check.js --engine <engineDir> <voicesDir> <folder with the new engine>
 const fs = require('fs');
 const path = require('path');
+const { Worker, isMainThread, workerData, parentPort } = require('worker_threads');
 const { Engine } = require('./engine.js');
-const [engineDir, voicesDir, fresh] = process.argv.slice(2);
+const wholeEngine = process.argv[2] === '--engine';
+const [engineDir, voicesDir, fresh] = process.argv.slice(wholeEngine ? 3 : 2);
 
 /** The voices a package says it has. */
 function listed(text) {
@@ -27,7 +34,57 @@ class Trial extends Engine {
   _file(id, extension) { return path.join(this.fresh.has(id) && fs.existsSync(path.join(fresh, id + extension)) ? fresh : voicesDir, id + extension); }
 }
 
-(async () => {
+const TEXT = '1 2 3 4 5 6 7 8 9 10';
+function measure(engine, voice, text) {
+  const start = process.hrtime.bigint(), ms = () => Number(process.hrtime.bigint() - start) / 1e6;
+  let first = 0, sound = 0, marks = 0;
+  for (const { pcm, words } of engine.speak(voice, text, 1, 1)) {
+    if (pcm && pcm.length) { first = first || ms(); for (const b of pcm) if (b) sound++; }
+    marks += words.length;
+  }
+  return { first, all: ms(), sound, marks };
+}
+
+/** One package in a thread of its own, so that its memory goes back at the end. */
+async function compare(id) {
+  const now = new Engine(engineDir, voicesDir), next = new Engine(engineDir, voicesDir, [fresh]);
+  await now.load(); await next.load();
+  const speakers = now._entries(id)[0].speakers.map(s => id + ':' + s.speaker), one = [], two = [];
+  for (const v of speakers) {
+    let had;
+    try { had = measure(now, v, '1'); } catch { continue; }
+    if (had.sound > 1000 && measure(next, v, '1').sound <= 1000) throw new Error(v + ' is silent');
+    if (!one.length) for (let i = 0; i < 6; i++) {
+      // In turns, and the order changes: other programs are working too.
+      for (const [e, list] of i % 2 ? [[now, one], [next, two]] : [[next, two], [now, one]]) list.push(measure(e, v, TEXT));
+    }
+  }
+  if (!one.length) return id + ': no voice to compare';
+  const least = (list, k) => Math.min(...list.map(x => x[k]));
+  const text = `${id}: first sound ${least(one, 'first').toFixed()} -> ${least(two, 'first').toFixed()} ms, all ${least(one, 'all').toFixed()} -> ${least(two, 'all').toFixed()} ms, words ${one[0].marks} -> ${two[0].marks}`;
+  if (two[0].marks < one[0].marks) throw new Error('word positions are missing, ' + text);
+  for (const k of ['first', 'all']) if (least(two, k) > least(one, k) * 1.3 + 15) throw new Error('slower, ' + text);
+  return text;
+}
+
+async function tryEngine() {
+  const known = new Engine(engineDir, voicesDir, []);
+  const ids = fs.readdirSync(voicesDir).filter(f => f.endsWith('.zvoice')).map(f => f.slice(0, -7)).filter(id => known._entries(id).length);
+  if (!ids.length) throw new Error('no voices to try');
+  for (const id of ids) {
+    const text = await new Promise((yes, no) => {
+      const w = new Worker(__filename, { workerData: id, argv: process.argv.slice(2) });
+      w.on('message', yes); w.on('error', no); w.on('exit', () => no(new Error('the engine stopped')));
+    });
+    fs.writeSync(1, text + '\n');
+  }
+  process.exit(0);
+}
+
+const failed = e => { fs.writeSync(2, String(e && e.message || e) + '\n'); process.exit(1); };
+if (!isMainThread) compare(workerData).then(text => { parentPort.postMessage(text); setImmediate(() => process.exit(0)); }, e => { throw e; });
+else if (wholeEngine) tryEngine().catch(failed);
+else (async () => {
   const engine = new Trial(), result = {};
   await engine.load();
   for (const [id, entry] of engine.fresh) {
@@ -45,4 +102,4 @@ class Trial extends Engine {
   }
   fs.writeSync(1, JSON.stringify(result) + '\n');
   process.exit(0);
-})().catch(e => { fs.writeSync(2, String(e && e.message || e) + '\n'); process.exit(1); });
+})().catch(failed);

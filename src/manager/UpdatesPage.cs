@@ -24,7 +24,7 @@ namespace GoogleSapi.Manager
             tongue.Items.AddRange(L.Names);
             tongue.SelectedIndex = Array.IndexOf(L.Codes, L.Current);
             var grid = Table(1, 5, 4);
-            grid.Controls.Add(Caption(L.F("Версия программы: {0}", Updater.Short(Updater.Mine))), 0, 0);
+            grid.Controls.Add(Caption(L.F("Версия программы: {0}, движка: {1}", Updater.Short(Updater.Mine), SpeechEngine.Current)), 0, 0);
             grid.Controls.Add(check, 0, 1);
             grid.Controls.Add(background, 0, 2);
             grid.Controls.Add(bottom, 0, 3);
@@ -73,12 +73,12 @@ namespace GoogleSapi.Manager
             {
                 news = News.Check(Core.Load(Core.Installed));
                 if (news.Empty && news.Problem != null) throw news.Problem;
-                return news.Empty ? L.F("У вас последняя версия программы: {0}. Новых версий голосов и новых голосов нет.", Updater.Short(Updater.Mine))
+                return news.Empty ? L.F("У вас последняя версия программы: {0}. Новых версий движка и голосов нет, новых голосов тоже.", Updater.Short(Updater.Mine))
                     : news.Text + (news.Problem == null ? "" : " " + L.F("Проверено не всё: {0}", news.Problem.Message));
             }, () => { if (news != null) { Show(news); if (!news.Empty) BeginInvoke((Action)(() => Offer(news))); } });
         }
 
-        /// <summary>One question at a time: the program, then its voices, then new ones.</summary>
+        /// <summary>One question at a time: the program, the engine, then its voices, then new ones.</summary>
         void Offer(News news)
         {
             if (news.Program != null)
@@ -87,6 +87,14 @@ namespace GoogleSapi.Manager
                 news.Program = null;
                 if (L.Ask(this, L.F("Доступна версия {0}, у вас {1}. Скачать {2:0.#} МБ и обновить?\n\nГолоса и настройки сохранятся. Windows попросит права администратора.",
                     Updater.Short(r.Version), Updater.Short(Updater.Mine), r.Size / 1048576.0), false)) { UpdateProgram(r); return; }
+                Say(L.T("Обновление отложено."));
+            }
+            if (news.Engine != null)
+            {
+                var e = news.Engine;
+                news.Engine = null;
+                if (L.Ask(this, L.F("Вышел новый речевой движок {0}, у вас {1}. Скачать {2:0.#} МБ и попробовать?\n\nПрограмма проверит на нём все скачанные голоса. Если хоть один не заговорит или станет медленнее, останется прежний движок.",
+                    e.Version, SpeechEngine.Current, e.Size / 1048576.0), false)) { UpdateEngine(e, news); return; }
                 Say(L.T("Обновление отложено."));
             }
             if (news.Voices.Count > 0)
@@ -105,6 +113,32 @@ namespace GoogleSapi.Manager
                 FillPackages(news.Fresh[0].Id);
                 packages.Focus();
             }
+        }
+
+        void UpdateEngine(SpeechEngine e, News rest)
+        {
+            var progress = Progress();
+            bool done = false, over = false;
+            Run(check, L.F("Скачиваю {0:0.#} МБ. Escape отменяет.", e.Size / 1048576.0), () =>
+            {
+                downloading = true;
+                e.Fetch(progress);
+                BeginInvoke((Action)(() => { if (!cancel) Say(L.T("Скачано. Проверяю на новом движке все ваши голоса. Escape отменяет.")); }));
+                bool fits = e.Try(() => progress(100));
+                downloading = false;
+                if (cancel) throw new OperationCanceledException();
+                over = true;
+                if (!fits) return L.T("Новый движок не подходит к вашим голосам, оставлен прежний.");
+                BeginInvoke((Action)(() => Say(L.T("Скачано и проверено, устанавливаю."))));
+                if (!Core.Elevate(Application.ExecutablePath, "--engine", e.File, e.Sha256)) return L.T("Отменено: права администратора не даны.");
+                done = true;
+                return L.F("Движок обновлён до версии {0}. Программы перейдут на него через несколько секунд.", e.Version);
+            }, () =>
+            {
+                SpeechEngine.Clean();
+                // Voices that did not work with the old engine may work with this one.
+                if (done) BeginInvoke((Action)CheckUpdates); else if (over) BeginInvoke((Action)(() => Offer(rest)));
+            });
         }
 
         void UpdateProgram(Release r)
