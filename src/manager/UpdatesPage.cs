@@ -12,6 +12,7 @@ namespace GoogleSapi.Manager
     /// <summary>The tab with updates and the language of the interface.</summary>
     sealed partial class Window
     {
+        readonly Label versions = Caption(VersionLine());
         readonly CheckBox background = new CheckBox { Text = L.T("&Каждый день проверять обновления и новые голоса"), AutoSize = true, Checked = Background.On };
         readonly Button check = Make(L.T("Проверить об&новления"));
         readonly Button info = Make(L.T("Инфор&мация о версиях"));
@@ -25,7 +26,7 @@ namespace GoogleSapi.Manager
             tongue.Items.AddRange(L.Names);
             tongue.SelectedIndex = Array.IndexOf(L.Codes, L.Current);
             var grid = Table(1, 6, 5);
-            grid.Controls.Add(Caption(L.F("Версия программы: {0}, движка: {1}", Updater.Short(Updater.Mine), SpeechEngine.Current)), 0, 0);
+            grid.Controls.Add(versions, 0, 0);
             grid.Controls.Add(check, 0, 1);
             grid.Controls.Add(info, 0, 2);
             grid.Controls.Add(background, 0, 3);
@@ -63,7 +64,7 @@ namespace GoogleSapi.Manager
         /// <summary>One line for each thing that has a version.</summary>
         string Versions()
         {
-            var lines = new List<string> { L.F("Программа: {0}", Updater.Short(Updater.Mine)), L.F("Речевой движок: {0}", SpeechEngine.Current) };
+            var lines = new List<string> { L.F("Программа: {0}", Updater.Short(Updater.Mine)), L.F("Речевой движок: {0}", EngineVersion()) };
             var local = catalog.Packages.Values.Where(p => p.OnDisk).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
             lines.Add(local.Count == 0 ? L.T("Скачанных голосов нет.") : L.F("Скачанные пакеты голосов: {0}", local.Count));
             foreach (var p in local)
@@ -127,6 +128,37 @@ namespace GoogleSapi.Manager
                 FillPackages(news.Fresh[0].Id);
                 packages.Focus();
             }
+        }
+
+        static string EngineVersion() { var v = SpeechEngine.Current; return v == null ? L.T("не скачан") : v.ToString(); }
+        static string VersionLine() { return L.F("Версия программы: {0}, движка: {1}", Updater.Short(Updater.Mine), EngineVersion()); }
+
+        /// <summary>The engine is not part of the program: without one, offers to download it, and goes on when it is there.</summary>
+        void NeedEngine(Action then)
+        {
+            if (SpeechEngine.Current != null) { if (then != null) then(); return; }
+            if (busy) return;
+            if (!L.Ask(this, L.F("Программе нужен речевой движок Google, без него голоса не говорят. Он не входит в программу и скачивается один раз с сервера Google. Скачать {0:0.#} МБ?\n\nWindows попросит права администратора.",
+                SpeechEngine.Tested.Size / 1048576.0), false)) { Say(L.T("Движок не скачан. Программа предложит его снова, когда вы будете скачивать голос.")); return; }
+            var progress = Progress();
+            bool done = false;
+            Run(packages, L.F("Скачиваю {0:0.#} МБ. Escape отменяет.", SpeechEngine.Tested.Size / 1048576.0), () =>
+            {
+                downloading = true;
+                var e = SpeechEngine.First(progress);
+                downloading = false;
+                if (cancel) throw new OperationCanceledException();
+                BeginInvoke((Action)(() => Say(L.T("Скачано, устанавливаю."))));
+                if (!Core.Elevate(Application.ExecutablePath, "--engine", e.File, e.Sha256)) return L.T("Отменено: права администратора не даны.");
+                done = true;
+                return catalog.Voices.Any(v => v.Package.OnDisk) ? L.T("Движок установлен.") : L.T("Движок установлен. Теперь выберите пакет и скачайте голос.");
+            }, () =>
+            {
+                SpeechEngine.Clean();
+                FillPackages(null);
+                if (!done) return;
+                if (then != null) BeginInvoke(then); else search.Focus();
+            });
         }
 
         void UpdateEngine(SpeechEngine e, News rest)

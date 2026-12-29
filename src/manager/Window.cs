@@ -65,6 +65,7 @@ namespace GoogleSapi.Manager
             Shown += delegate
             {
                 if (chosen) { chosen = false; tongue.Focus(); }
+                else if (SpeechEngine.Current == null) { search.Focus(); BeginInvoke((Action)(() => NeedEngine(null))); return; }
                 else if (updates) { check.Focus(); CheckUpdates(); return; }
                 else if (voice.Items.Count == 0) search.Focus();
                 else language.Focus();
@@ -78,6 +79,7 @@ namespace GoogleSapi.Manager
             var old = catalog;
             catalog = Core.Load(Core.Installed);
             catalog.Include(Online.SavedList());
+            versions.Text = VersionLine();
             foreach (var p in old.Packages.Values)
                 if (p.Newer != null && catalog.Packages.ContainsKey(p.Id) && catalog.Packages[p.Id].OnDisk && catalog.Packages[p.Id].Revision < p.Newer.Revision) catalog.Packages[p.Id].Newer = p.Newer;
         }

@@ -25,7 +25,7 @@ Questions, problems and wishes: open an [issue](https://github.com/ilyaru91/goog
 Needs Git Bash, Inno Setup 6 and the C# compiler that is part of Windows. Files of others are not in the repository:
 
 - `vendor/node/node.exe` and `vendor/node/LICENSE`: Node.js for Windows x64 (26.15.1 is used);
-- `devdata/engine`: Google WASM TTS engine 20260917.1, for example from the NVDA add-on googleTtsForNvda;
+- `devdata/engine`: Google WASM TTS engine 20260917.1, for example from the NVDA add-on googleTtsForNvda. Only `voices.json` and its notice go into the installer, the rest is for the tests;
 - `devdata/voices`: optional `.zvoice` packages.
 
 Then run `./build.sh`. The program appears in `out/app`, the installer in `out/release`. `./build.sh test` also builds what `dev/setup-test.ps1` needs.
@@ -34,7 +34,8 @@ A release needs the tag `v` + the `VERSION` in `build.sh` and the file `GoogleSa
 
 ## Rights
 
-- The speech engine comes from Chromium under the BSD 3-Clause license, Eigen inside it under Apache 2.0. Languages with the same letters are told apart by [ELD](https://github.com/nitotm/efficient-language-detector-js), Apache 2.0, in `src/server/eld`. The installer puts the texts into `licenses`.
+- The speech engine is a component of Chrome published by Google. Its JavaScript bindings are BSD 3-Clause in the Chromium sources; no licence is stated there for `bindings_main.wasm`. So the engine is neither in this repository nor in the installer (since 1.14): the manager downloads it from Google's server.
+- Languages with the same letters are told apart by [ELD](https://github.com/nitotm/efficient-language-detector-js), Apache 2.0, in `src/server/eld`. The installer puts the text into `licenses`.
 - `voices.json`, the list of voices, was prepared by the developers of the NVDA add-on Google TTS For NVDA; see `VOICE_CATALOG_NOTICE.txt` in the `engine` folder.
 - The voices belong to Google. They are not in this repository or in the installer: the manager downloads them from Google's server.
 - Not affiliated with Google.

@@ -57,8 +57,8 @@ function decodePcm(event) {
 const UNSUPPORTED = /locomel|lemonbalm/i;
 
 /**
- * Folders with engines, the newest first. One comes with the program, in "engine". The manager puts newer ones
- * into "engines\\<version>" beside it, after trying them. The older ones stay in case the newest does not start.
+ * Folders with engines, the newest first. The manager puts them into "engines\\<version>" after trying them.
+ * Up to 1.13 one came with the program, in "engine", where the list of voices is. The older ones stay in case the newest does not start.
  */
 function runtimes(engineDir) {
   const list = [], add = dir => {
