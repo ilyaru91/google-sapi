@@ -2,7 +2,7 @@ name: windows
 on: { push: { branches: [claude/windows-build] } }
 permissions: { contents: write }
 jobs:
-  check:
+  release:
     runs-on: windows-2022
     timeout-minutes: 20
     env: { GH_TOKEN: '${{ github.token }}' }
@@ -13,6 +13,6 @@ jobs:
         run: ./ci/prepare.ps1
       - shell: bash
         run: ./build.sh
-      - name: The window of the daily check
-        shell: powershell
-        run: ./ci/asks.ps1
+      - name: Publish
+        shell: bash
+        run: gh release create v1.13 out/release/GoogleSapi-Setup-1.13.exe out/release/GoogleSapi-1.13.zip --target "$(git rev-parse origin/main)" --title "Google Voices for SAPI 5 1.13" --notes-file ci/notes.md --latest
