@@ -8,11 +8,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: The updater of the published 1.10 finds the latest release
+      - name: The updater of the published 1.11 finds the latest release
         shell: powershell
         run: |
           New-Item C:\u -ItemType Directory | Out-Null
-          Invoke-WebRequest https://github.com/ilyaru91/google-sapi/releases/download/v1.10/GoogleSapi-1.10.zip -OutFile C:\u\o.zip -UseBasicParsing; Expand-Archive C:\u\o.zip C:\u\o
+          Invoke-WebRequest https://github.com/ilyaru91/google-sapi/releases/download/v1.11/GoogleSapi-1.11.zip -OutFile C:\u\o.zip -UseBasicParsing; Expand-Archive C:\u\o.zip C:\u\o
           ./dev/update-test.ps1 -Temp C:\u -App C:\u\o\GoogleSapi\GoogleSapi.exe
   installer:
     runs-on: windows-2022

@@ -14,6 +14,10 @@ Remove-Item "$d\dictionary.json"
 $asm = [Reflection.Assembly]::LoadFrom("$i\GoogleSapi.exe"); $any = [Reflection.BindingFlags]'NonPublic,Public,Static,Instance'
 function T($n) { $asm.GetType("GoogleSapi.Manager.$n") }
 function F($o, $n) { , $o.GetType().GetField($n, $any).GetValue($o) }
+$pr = T Pronunciation; $x = "$env:TEMP\x.json"; [IO.File]::WriteAllText("$d\dictionary.json", '{"entries":[{"from":"юар","to":"Южно-Африканская Республика","word":true,"case":false}]}')
+foreach ($n in 1..2) { $pr.GetMethod('Write', $any).Invoke($null, @($pr.GetMethod('Load', $any).Invoke($null, @()), $x)) }
+Remove-Item "$d\dictionary.json"; $l = $pr.GetMethod('Import', $any).Invoke($null, @($x)); $pr.GetMethod('Save', $any).Invoke($null, (, $l)); $e = Ms 'Это ЮАР'
+[IO.File]::WriteAllText($x, 'hello'); "dictionary exported, removed, imported: $($l.Count) entry, $e ms; not a dictionary refused: $($null -eq $pr.GetMethod('Import', $any).Invoke($null, @($x)))"; if ($e -ne $b) { throw 'export or import' }; Remove-Item "$d\dictionary.json"
 $cat = (T Core).GetMethod('Load', $any).Invoke($null, @($i))
 $t = [Diagnostics.Stopwatch]::StartNew(); $news = (T News).GetMethod('Check', $any).Invoke($null, @($cat)); $p = F $news 'Problem'
 "news in $($t.ElapsedMilliseconds) ms: $($news.GetType().GetProperty('Text').GetValue($news)) problem: $p"; if ($p) { throw 'not checked' }
@@ -29,7 +33,7 @@ foreach ($e in (F $news 'Voices')) { $t.Restart()
   foreach ($x in (F $r 'Files')) { [void]$all.Add($x); "  chosen $((F $x 'FileId')) in $([int]$t.Elapsed.TotalSeconds) s, voices $($x.GetType().GetProperty('Entry').GetValue($x)['speakers'].Count)" } }
 $list = [Array]::CreateInstance((T Package), $all.Count); foreach ($n in 0..($all.Count - 1)) { $list[$n] = $all[$n] }
 $sum = $on.GetMethod('Describe', $any).Invoke($null, @($stage, $list))
-function Node { $id = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -like "*GoogleSapi-1.11.0.0-*")[0].ProcessId; Get-Process -Id $id }
+function Node { $id = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -like "*GoogleSapi-1.12.0.0-*")[0].ProcessId; Get-Process -Id $id }
 $a = Ms 'Проверка hello שלום'; Start-Sleep 3; $n = Node; "background process $($n.Id), CPU $($n.CPU) s, $([int]($n.PrivateMemorySize64 / 1MB)) MB"; Start-Sleep 8; $n = Node; "  idle: CPU $($n.CPU) s"; $idle = $n.CPU
 $p = Start-Process "$i\GoogleSapi.exe" '--add', $stage, $sum -PassThru -Wait; "installed: $($p.ExitCode)"; if ($p.ExitCode) { throw 'add failed' }
 foreach ($x in 1..6) { Start-Sleep 5; $m = Node; "  after the change: process $($m.Id), CPU $($m.CPU) s, $([int]($m.PrivateMemorySize64 / 1MB)) MB" }
