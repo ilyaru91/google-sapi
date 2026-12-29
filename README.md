@@ -32,6 +32,8 @@ Needs Git Bash, Inno Setup 6 and the C# compiler that is part of Windows. Files 
 
 Then run `./build.sh`. The program appears in `out/app`, the installer in `out/release`. `./build.sh test` also builds what `dev/setup-test.ps1` needs.
 
+To publish a tested version: [Actions, Publish](https://github.com/ilyaru91/google-sapi/actions/workflows/publish.yml), "Run workflow". It takes the installer that the last run on `claude/windows-build` has made and tested.
+
 A release needs the tag `v` + the `VERSION` in `build.sh` and the file `GoogleSapi-Setup-<version>.exe`: the updater looks for exactly these. `GoogleSapi-<version>.zip` is only for the updater of version 1.3.
 
 ## Rights
