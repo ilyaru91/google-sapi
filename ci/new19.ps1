@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UT
 $i = "$env:ProgramFiles\GoogleSapi"; $k = 'HKLM:\SOFTWARE\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'; $d = "$env:ProgramData\GoogleSapi"
 "beside the voices: $((Get-ChildItem "$i\voices").Name -join ' ')"
 "rights: $((icacls $d) -join ' ; ')"
-schtasks /Query /TN 'Google Voices for SAPI 5 updates' /V /FO LIST | Select-String 'Status|Run As|Task To Run|Next Run|Schedule Type'
+schtasks /Query /TN 'SAPI Link for Google TTS updates' /V /FO LIST | Select-String 'Status|Run As|Task To Run|Next Run|Schedule Type'
 $v = New-Object -ComObject SAPI.SpVoice; $v.Voice = @($v.GetVoices() | Where-Object { $_.GetDescription() -like 'Google TTS*' })[0]
 function Ms($t) { $m = New-Object -ComObject SAPI.SpMemoryStream; $m.Format.Type = 26; $v.AudioOutputStream = $m; [void]$v.Speak($t, 0); [int]($m.GetData().Length / 48) }
 function Dict($e) { [IO.File]::WriteAllText("$d\dictionary.json", (@{ entries = @($e) } | ConvertTo-Json -Depth 5)) }
@@ -33,7 +33,7 @@ foreach ($e in (F $news 'Voices')) { $t.Restart()
   foreach ($x in (F $r 'Files')) { [void]$all.Add($x); "  chosen $((F $x 'FileId')) in $([int]$t.Elapsed.TotalSeconds) s, voices $($x.GetType().GetProperty('Entry').GetValue($x)['speakers'].Count)" } }
 $list = [Array]::CreateInstance((T Package), $all.Count); foreach ($n in 0..($all.Count - 1)) { $list[$n] = $all[$n] }
 $sum = $on.GetMethod('Describe', $any).Invoke($null, @($stage, $list))
-function Node { $id = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -like "*GoogleSapi-1.14.0.0-*")[0].ProcessId; Get-Process -Id $id }
+function Node { $id = @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -like "*GoogleSapi-1.15.0.0-*")[0].ProcessId; Get-Process -Id $id }
 $a = Ms 'Проверка hello שלום'; Start-Sleep 3; $n = Node; "background process $($n.Id), CPU $($n.CPU) s, $([int]($n.PrivateMemorySize64 / 1MB)) MB"; Start-Sleep 8; $n = Node; "  idle: CPU $($n.CPU) s"; $idle = $n.CPU
 $p = Start-Process "$i\GoogleSapi.exe" '--add', $stage, $sum -PassThru -Wait; "installed: $($p.ExitCode)"; if ($p.ExitCode) { throw 'add failed' }
 foreach ($x in 1..6) { Start-Sleep 5; $m = Node; "  after the change: process $($m.Id), CPU $($m.CPU) s, $([int]($m.PrivateMemorySize64 / 1MB)) MB" }
