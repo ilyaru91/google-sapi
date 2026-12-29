@@ -189,7 +189,7 @@ namespace GoogleSapi.Manager
 
     static class Core
     {
-        public static string Title { get { return L.T("Голоса Google для SAPI 5"); } }
+        public const string Title = "SAPI Link for Google TTS";
         const string Clsid = "{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}";
         const string ClassKey = @"SOFTWARE\Classes\CLSID\" + Clsid;
         const string TokensKey = @"SOFTWARE\Microsoft\Speech\Voices\Tokens";
@@ -517,7 +517,7 @@ namespace GoogleSapi.Manager
             foreach (var view in Views)
                 using (var hive = Machine(view)) using (var key = hive.CreateSubKey(ClassKey)) using (var server = key.CreateSubKey("InprocServer32"))
                 {
-                    key.SetValue("", "Google voices for SAPI 5");
+                    key.SetValue("", Title);
                     server.SetValue("", "mscoree.dll");
                     server.SetValue("ThreadingModel", "Both");
                     server.SetValue("Class", "GoogleSapi.Engine");

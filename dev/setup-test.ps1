@@ -1,13 +1,13 @@
 ﻿# Installs, updates while a program is speaking, and uninstalls, with the real installer built by "build.sh test".
 # Works in a temporary folder and in the registry of the current user.
-param([Parameter(Mandatory)][string]$Temp, [string]$Version = '1.14')
+param([Parameter(Mandatory)][string]$Temp, [string]$Version = '1.15')
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $root = Split-Path $PSScriptRoot; $inst = "$Temp\Program Files\app"; if (Test-Path $inst) { throw 'temporary folder is not empty' }
 $sk = 'Software\Microsoft\Speech\Voices\Tokens\GoogleSapi'; $cls = 'HKCU:\Software\Classes\CLSID\{7E0B5C1D-3C5E-4B52-9C59-5B8B0E0C6A11}'
 $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\GoogleSapiTest_is1'
 function State($what) {
     $a = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey("$sk\Attributes")
-    "${what}: version $((Get-ItemProperty $entry -EA SilentlyContinue).DisplayVersion), class $(Test-Path $cls), voice $(if ($a) { $a.GetValue('VoiceId') + ' auto ' + $a.GetValue('Auto') } else { 'none' }), shortcut $(Test-Path "$Temp\Program Files\Google Voices test.lnk")"
+    "${what}: version $((Get-ItemProperty $entry -EA SilentlyContinue).DisplayVersion), class $(Test-Path $cls), voice $(if ($a) { $a.GetValue('VoiceId') + ' auto ' + $a.GetValue('Auto') } else { 'none' }), shortcut $(Test-Path "$Temp\Program Files\SAPI Link test.lnk")"
     "   files: $((Get-ChildItem $inst -EA SilentlyContinue | ForEach-Object { $_.Name -replace '\.[0-9a-f]{32}\.', '.*.' }) -join ' ') | voices: $((Get-ChildItem "$inst\voices" -EA SilentlyContinue).BaseName -join ' ')"
 }
 function Setup($v, $lang) { $t = [Diagnostics.Stopwatch]::StartNew()

@@ -1,11 +1,13 @@
 ﻿; Installer. Built by build.sh, which passes Version; with Test it installs for the current user only and touches nothing outside its folder.
 #ifdef Test
   #define Id "GoogleSapiTest"
-  #define Name "Google Voices test"
+  #define Name "SAPI Link test"
+  #define OldName "Google Voices test"
   #define App "..\..\out\test\app"
 #else
   #define Id "GoogleSapi"
-  #define Name "Google Voices for SAPI 5"
+  #define Name "SAPI Link for Google TTS"
+  #define OldName "Google Voices for SAPI 5"
   #define App "..\..\out\app"
 #endif
 
@@ -78,6 +80,14 @@ Source: "{#App}\server\*"; DestDir: "{app}\server"; Flags: ignoreversion recurse
 Source: "{#App}\engine\*"; DestDir: "{app}\engine"; Flags: ignoreversion recursesubdirs
 Source: "{#App}\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs
 Source: "{#App}\README.*.txt"; DestDir: "{app}"; Flags: ignoreversion
+
+; The name was another one before 1.15.
+[InstallDelete]
+#ifdef Test
+Type: files; Name: "{app}\..\{#OldName}.lnk"
+#else
+Type: files; Name: "{autoprograms}\{#OldName}.lnk"
+#endif
 
 [Icons]
 #ifdef Test

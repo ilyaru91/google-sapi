@@ -52,7 +52,7 @@ namespace GoogleSapi.Manager
     /// <summary>Started by Windows once a day, in the session of the user. Says nothing unless there is something new.</summary>
     static class Background
     {
-        const string SettingsKey = @"Software\GoogleSapi", Task = "Google Voices for SAPI 5 updates";
+        const string SettingsKey = @"Software\GoogleSapi", Task = Core.Title + " updates", OldTask = "Google Voices for SAPI 5 updates";     // the old one: before 1.15
 
         public static bool On
         {
@@ -143,6 +143,7 @@ namespace GoogleSapi.Manager
   </Settings>
   <Actions Context=""Users""><Exec><Command>" + System.Security.SecurityElement.Escape(Path.Combine(Core.Installed, "GoogleSapi.exe")) + @"</Command><Arguments>--check</Arguments></Exec></Actions>
 </Task>", Encoding.Unicode);
+                Tasks("/Delete /F /TN \"" + OldTask + "\"");
                 Tasks("/Create /F /TN \"" + Task + "\" /XML \"" + file + "\"");
             }
             finally { File.Delete(file); }

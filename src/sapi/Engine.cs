@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 
 [assembly: ComVisible(false)]
-[assembly: AssemblyTitle("Google voices for SAPI 5")]
+[assembly: AssemblyTitle("SAPI Link for Google TTS")]
 
 namespace GoogleSapi
 {
