@@ -5,7 +5,7 @@ using System.Runtime.Versioning;
 using System.Threading;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("Google Voices for SAPI 5")]
+[assembly: AssemblyTitle("SAPI Link for Google TTS")]
 [assembly: TargetFramework(".NETFramework,Version=v4.8")]
 
 namespace GoogleSapi.Manager

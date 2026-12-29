@@ -2,7 +2,7 @@
 # Builds out/app and the installer in out/release. Needs the C# compiler that ships with Windows and Inno Setup 6.
 # "build.sh test" also builds out/test: the same installer, but for the current user, used by dev/setup-test.ps1.
 set -e; cd "$(dirname "$0")"
-VERSION=1.14
+VERSION=1.15
 CSC=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
 rm -rf out/app/engine out/app/licenses; mkdir -p out/app/engine out/app/server out/app/licenses out/app/voices out/release
 # The engine itself stays out: the manager downloads it from Google. Only the list of voices is ours to give.

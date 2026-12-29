@@ -80,7 +80,6 @@ namespace GoogleSapi.Manager
 
         static readonly string[] Rows =
         {
-            "Голоса Google для SAPI 5", "Google Voices for SAPI 5", "קולות Google עבור SAPI 5",
 
             // The window
             "&Язык", "&Language", "&שפה",

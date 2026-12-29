@@ -1,4 +1,4 @@
-Google Voices for SAPI 5
+SAPI Link for Google TTS
 
 Installation
 1. Run GoogleSapi-Setup and confirm the Windows request for administrator rights. The installer is not signed,
@@ -66,7 +66,7 @@ Interface language
 Russian, English and Hebrew, on the "Updates and language" tab.
 
 Removing
-Windows Settings, Apps, "Google Voices for SAPI 5". Switch NVDA to another synthesizer first.
+Windows Settings, Apps, "SAPI Link for Google TTS". Switch NVDA to another synthesizer first.
 
 How it works
 Chrome is not needed. All programs share one background process, node.exe. It starts by itself and closes

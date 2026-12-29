@@ -1,4 +1,6 @@
-# Google Voices for SAPI 5
+# SAPI Link for Google TTS
+
+**An independent, unofficial program. It is not made, endorsed or supported by Google.** The speech engine and the voices belong to Google and are downloaded from its servers. Until 1.14 the program was called "Google Voices for SAPI 5".
 
 Google voices in NVDA, Balabolka and any other SAPI 5 program, 64- and 32-bit. Works offline and without Chrome.
 
