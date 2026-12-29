@@ -8,12 +8,12 @@ function State($w) { $a = Get-ItemProperty $k; "${w}: $((Get-Item "$i\GoogleSapi
 function Say($t) { $v = New-Object -ComObject SAPI.SpVoice; $v.Voice = @($v.GetVoices() | Where-Object { $_.GetDescription() -like 'Google TTS*' })[0]
   $m = New-Object -ComObject SAPI.SpMemoryStream; $m.Format.Type = 26; $v.AudioOutputStream = $m; [void]$v.Speak($t, 0); $n = [int]($m.GetData().Length / 48); "   '$t' $n ms"; if ($n -lt 200) { throw 'silent' } }
 State before; Say 'Windows 11'
-$s = (Get-Item out\release\GoogleSapi-Setup-1.12.exe).FullName; "setup version $((Get-Item $s).VersionInfo.FileVersion)"
+$s = (Get-Item out\release\GoogleSapi-Setup-1.13.exe).FullName; "setup version $((Get-Item $s).VersionInfo.FileVersion)"
 $p = Start-Process $s '/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en' -PassThru -Wait; "exit $($p.ExitCode)"; if ($p.ExitCode) { throw 'setup failed' }
 State after; Say 'Windows 11 50% off & more'; Say 'שלום 2024'
 Set-ItemProperty $k AutoVoices ('Zsym=he-il-x-multi:hea|' + (Get-ItemProperty $k).AutoVoices); State 'Hebrew reads signs'; Say 'Windows 11 50% off & more'
 if ((Get-ItemProperty $k).AutoVoices -notlike '*Hebr=he-il-x-multi:hea*') { throw 'choice lost' }
-if ((Get-Item "$i\GoogleSapi.exe").VersionInfo.FileVersion -ne '1.12.0.0') { throw 'old version' }
+if ((Get-Item "$i\GoogleSapi.exe").VersionInfo.FileVersion -ne '1.13.0.0') { throw 'old version' }
 Set-ItemProperty $k VoiceRate '50'; $p = Get-ItemProperty $k; Set-ItemProperty $k AutoVoices ($p.AutoVoices -replace 'Latn=en-au-x-multi:afh', 'Latn=en-au-x-multi:afh*75'); 'English 75'; Say 'good morning everybody'; Set-ItemProperty $k AutoVoices $p.AutoVoices; 'English 50'; Say 'good morning everybody'
 Get-FileHash out\release\* | ForEach-Object { "$($_.Hash) $($_.Path)" }
 

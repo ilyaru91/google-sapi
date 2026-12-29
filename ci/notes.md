@@ -1,7 +1,7 @@
-**English**: the "Dictionary" tab has two new buttons. "Export dictionary" saves the pronunciation dictionary to a file, for example for another computer. "Import dictionary" adds the entries of such a file; words you already have are not changed. To update, press "Check for updates", then restart NVDA.
+**English**: when the daily check finds something new, it now opens a window with a question instead of a Windows notification, which is easy to miss with a screen reader. "Yes" opens the updates, "No" closes it. The window waits until you pause typing, and the same news is told only once. To update, press "Check for updates", then restart NVDA.
 
-**Русский**: на вкладке «Словарь» две новые кнопки. «Экспорт словаря» сохраняет словарь произношений в файл, например для другого компьютера. «Импорт словаря» добавляет записи из такого файла; слова, которые у вас уже есть, не меняются. Чтобы обновить, нажмите «Проверить обновления», затем перезапустите NVDA.
+**Русский**: если ежедневная проверка нашла новое, теперь открывается окно с вопросом, а не уведомление Windows, которое с программой экранного доступа легко пропустить. «Да» открывает обновления, «Нет» закрывает окно. Окно ждёт, пока вы перестанете печатать, и об одном и том же спрашивает только один раз. Чтобы обновить, нажмите «Проверить обновления», затем перезапустите NVDA.
 
-**עברית**: בלשונית "מילון" יש שני כפתורים חדשים. "ייצוא המילון" שומר את מילון ההגייה בקובץ, למשל בשביל מחשב אחר. "ייבוא המילון" מוסיף את הערכים מקובץ כזה; מילים שכבר קיימות לא משתנות. כדי לעדכן יש ללחוץ על "בדיקת עדכונים" ואז להפעיל מחדש את NVDA.
+**עברית**: כשהבדיקה היומית מוצאת משהו חדש, נפתח עכשיו חלון עם שאלה במקום הודעה של Windows, שקל לפספס עם קורא מסך. "כן" פותח את העדכונים, "לא" סוגר את החלון. החלון ממתין להפסקה בהקלדה, ועל אותו דבר הוא שואל פעם אחת בלבד. כדי לעדכן יש ללחוץ על "בדיקת עדכונים" ואז להפעיל מחדש את NVDA.
 
-`GoogleSapi-1.12.zip` is only for the updater of version 1.3.
+`GoogleSapi-1.13.zip` is only for the updater of version 1.3.
