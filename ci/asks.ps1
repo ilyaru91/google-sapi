@@ -1,8 +1,8 @@
 ﻿# The window of the daily check, started by the Task Scheduler while another program has the keyboard.
 $ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8; Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
 Add-Type 'using System; using System.Text; using System.Runtime.InteropServices; public static class U { [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow(); [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr w, out uint p); [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(IntPtr w, StringBuilder s, int n); public static uint Front() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p; } public static string Class() { var s = new StringBuilder(99); GetClassName(GetForegroundWindow(), s, 99); return s.ToString(); } }'
-$i = "$env:ProgramFiles\GoogleSapi"; $s = 'HKCU:\Software\GoogleSapi'; $m = Get-Item out\release\GoogleSapi-Setup-1.13.exe
-$p = Start-Process $m.FullName '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en' -PassThru -Wait; "installed over 1.12: $($p.ExitCode), $((Get-Item "$i\GoogleSapi.exe").VersionInfo.FileVersion)"; if ($p.ExitCode) { throw 'setup' }
+$i = "$env:ProgramFiles\GoogleSapi"; $s = 'HKCU:\Software\GoogleSapi'; $m = Get-Item out\release\GoogleSapi-Setup-1.14.exe
+$p = Start-Process $m.FullName '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LANG=en' -PassThru -Wait; "installed over 1.13: $($p.ExitCode), $((Get-Item "$i\GoogleSapi.exe").VersionInfo.FileVersion)"; if ($p.ExitCode) { throw 'setup' }
 New-Item "$i\voices" -ItemType Directory -Force | Out-Null; Copy-Item devdata\voices\ru-ru-x-multi.zvoice "$i\voices"; Start-Process "$i\GoogleSapi.exe" '--register' -Wait
 function Mine { Get-Process GoogleSapi -EA SilentlyContinue }
 function Open($how) { Remove-ItemProperty $s Checked, Told -EA SilentlyContinue; $n = Start-Process notepad -PassThru; Start-Sleep 3

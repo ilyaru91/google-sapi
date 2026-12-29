@@ -1,7 +1,7 @@
-**English**: when the daily check finds something new, it now opens a window with a question instead of a Windows notification, which is easy to miss with a screen reader. "Yes" opens the updates, "No" closes it. The window waits until you pause typing, and the same news is told only once. To update, press "Check for updates", then restart NVDA.
+**English**: Google's speech engine is no longer inside the installer, which became smaller. The program offers to download it from Google's server when it first starts, 24 MB, once. If you update from an earlier version, nothing changes: the engine you already have stays. To update, press "Check for updates", then restart NVDA.
 
-**Русский**: если ежедневная проверка нашла новое, теперь открывается окно с вопросом, а не уведомление Windows, которое с программой экранного доступа легко пропустить. «Да» открывает обновления, «Нет» закрывает окно. Окно ждёт, пока вы перестанете печатать, и об одном и том же спрашивает только один раз. Чтобы обновить, нажмите «Проверить обновления», затем перезапустите NVDA.
+**Русский**: речевого движка Google больше нет в установщике, и он стал меньше. При первом запуске программа предложит один раз скачать движок с сервера Google, 24 МБ. Если вы обновляетесь с прежней версии, ничего не меняется: движок у вас уже есть. Чтобы обновить, нажмите «Проверить обновления», затем перезапустите NVDA.
 
-**עברית**: כשהבדיקה היומית מוצאת משהו חדש, נפתח עכשיו חלון עם שאלה במקום הודעה של Windows, שקל לפספס עם קורא מסך. "כן" פותח את העדכונים, "לא" סוגר את החלון. החלון ממתין להפסקה בהקלדה, ועל אותו דבר הוא שואל פעם אחת בלבד. כדי לעדכן יש ללחוץ על "בדיקת עדכונים" ואז להפעיל מחדש את NVDA.
+**עברית**: מנוע הדיבור של Google כבר אינו חלק מתוכנית ההתקנה, והיא קטנה יותר. בהפעלה הראשונה התוכנה מציעה להוריד אותו פעם אחת מהשרת של Google, 24 מ"ב. בעדכון מגרסה קודמת דבר לא משתנה: המנוע כבר נמצא אצלכם. כדי לעדכן יש ללחוץ על "בדיקת עדכונים" ואז להפעיל מחדש את NVDA.
 
-`GoogleSapi-1.13.zip` is only for the updater of version 1.3.
+`GoogleSapi-1.14.zip` is only for the updater of version 1.3.
