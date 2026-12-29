@@ -1,0 +1,16 @@
+# The button: Actions, Publish, Run workflow. Puts the installer of the VERSION in build.sh on the releases page.
+# It builds nothing: it takes the files that the last successful run on claude/windows-build has made and tested.
+name: Publish
+on: workflow_dispatch
+permissions: { contents: write, actions: read }
+concurrency: publish
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: bash dev/publish.sh
