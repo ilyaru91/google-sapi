@@ -50,8 +50,8 @@ downloaded automatically.
 
 Updates
 Once a day, and when the manager opens, the program looks for four things: its own new version, a new speech engine of Google, new versions of the
-downloaded voices, and new voices for the downloaded languages. If there is something, Windows shows a notification,
-only once for the same thing. Nothing is installed by itself: click the notification, or press "Check for updates"
+downloaded voices, and new voices for the downloaded languages. If there is something, a window with a question opens,
+only once for the same thing. Nothing is installed by itself: answer "Yes", or press "Check for updates"
 on the "Updates and language" tab. The daily check can be turned off there.
 "Version information" shows the versions of the program, the engine and each downloaded voice package.
 Each voice is first downloaded and tried. If a new version does not work with our engine, the previous one stays.

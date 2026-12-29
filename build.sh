@@ -2,7 +2,7 @@
 # Builds out/app and the installer in out/release. Needs the C# compiler that ships with Windows and Inno Setup 6.
 # "build.sh test" also builds out/test: the same installer, but for the current user, used by dev/setup-test.ps1.
 set -e; cd "$(dirname "$0")"
-VERSION=1.12
+VERSION=1.13
 CSC=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
 mkdir -p out/app/server out/app/licenses out/app/voices out/release
 cp vendor/node/node.exe out/app/; cp -r devdata/engine out/app/

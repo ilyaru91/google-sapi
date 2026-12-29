@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Windows.Forms;
@@ -72,29 +73,54 @@ namespace GoogleSapi.Manager
             if (news.Problem == null) Write("Checked", DateTime.UtcNow.Ticks.ToString());
             // Each piece of news once. The manager itself shows it as long as it lasts.
             if (news.Empty || Read("Told") == news.Text) return;
-            Write("Told", news.Text);
             Tell(news.Text);
+            // Only now: if the computer was switched off with the window open, it comes again.
+            Write("Told", news.Text);
         }
 
+        /// <summary>A question in a real window: a notification in the corner is easily missed by those who do not see the screen.</summary>
         static void Tell(string text)
         {
-            // The limit of Windows.
-            if (text.Length > 250) text = text.Substring(0, 247) + "...";
-            using (var icon = new NotifyIcon { Icon = SystemIcons.Information, Text = Core.Title, Visible = true })
-            using (var end = new System.Windows.Forms.Timer { Interval = 30 * 60 * 1000, Enabled = true })
+            // Not in the middle of typing: the keys would go to the window.
+            var end = DateTime.UtcNow.AddMinutes(5);
+            while (Idle() < 2000 && DateTime.UtcNow < end) Thread.Sleep(200);
+            bool open = false;
+            // Has nothing to show, but keeps the question on top and in Alt+Tab.
+            using (var owner = new Form { Text = Core.Title, FormBorderStyle = FormBorderStyle.None, StartPosition = FormStartPosition.CenterScreen, Size = new Size(1, 1), Opacity = 0, TopMost = true })
             {
-                EventHandler open = delegate
+                owner.Shown += delegate
                 {
-                    Process.Start(new ProcessStartInfo(Path.Combine(Core.Installed, "GoogleSapi.exe"), "--updates") { UseShellExecute = false });
-                    Application.ExitThread();
+                    ToFront(owner.Handle);
+                    open = L.Ask(owner, text + "\n\n" + L.T("Открыть обновления?"), false);
+                    owner.Close();
                 };
-                icon.BalloonTipClicked += open;
-                icon.Click += open;
-                end.Tick += delegate { Application.ExitThread(); };
-                icon.ShowBalloonTip(30000, Core.Title, text + "\n" + L.T("Нажмите, чтобы скачать."), ToolTipIcon.Info);
-                Application.Run();
+                Application.Run(owner);
             }
+            if (open) Process.Start(new ProcessStartInfo(Path.Combine(Core.Installed, "GoogleSapi.exe"), "--updates") { UseShellExecute = false });
         }
+
+        /// <summary>Windows lets only the program in front give the keyboard away, so for a moment this one joins it.</summary>
+        static void ToFront(IntPtr window)
+        {
+            uint process, front = GetWindowThreadProcessId(GetForegroundWindow(), out process), own = GetCurrentThreadId();
+            bool joined = front != 0 && front != own && AttachThreadInput(own, front, true);
+            SetForegroundWindow(window);
+            if (joined) AttachThreadInput(own, front, false);
+        }
+
+        /// <summary>Milliseconds since the last key or mouse movement.</summary>
+        static uint Idle()
+        {
+            var last = new LastInput { Size = 8 };
+            return GetLastInputInfo(ref last) ? unchecked((uint)Environment.TickCount - last.Time) : uint.MaxValue;
+        }
+        [StructLayout(LayoutKind.Sequential)] struct LastInput { public uint Size, Time; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput last);
+        [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+        [DllImport("user32.dll")] static extern bool AttachThreadInput(uint own, uint other, bool join);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
         // ---------------------------------------------------------------- administrator rights
 

@@ -175,7 +175,7 @@ namespace GoogleSapi.Manager
             "Обновились голоса: {0}.", "Voices with a new version: {0}.", "קולות עם גרסה חדשה: {0}.",
             "Новые голоса: {0}.", "New voices: {0}.", "קולות חדשים: {0}.",
             "Скачать можно на вкладке «Обновления и язык».", "They can be downloaded on the \"Updates and language\" tab.", "אפשר להוריד בלשונית \"עדכונים ושפה\".",
-            "Нажмите, чтобы скачать.", "Click to download.", "יש ללחוץ כדי להוריד.",
+            "Открыть обновления?", "Open updates?", "לפתוח את העדכונים?",
             "Сервер голосов недоступен. Проверьте интернет или попробуйте позже.", "The voice server is not available. Check the internet connection or try later.", "שרת הקולות לא זמין. יש לבדוק את החיבור לאינטרנט או לנסות מאוחר יותר.",
             "Проверено не всё: {0}", "Not everything has been checked: {0}", "לא הכול נבדק: {0}",
             "Версия программы: {0}, движка: {1}", "Program version: {0}, engine: {1}", "גרסת התוכנה: {0}, המנוע: {1}",
