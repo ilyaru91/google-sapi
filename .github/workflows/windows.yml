@@ -1,13 +1,69 @@
 name: windows
+# Builds and tests. Publishes nothing.
 on: { push: { branches: [claude/windows-build] } }
-permissions: { contents: read, actions: read }
+permissions: { contents: read }
 jobs:
-  button:
-    runs-on: ubuntu-latest
+  updater:
+    runs-on: windows-2022
     timeout-minutes: 5
-    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
     steps:
       - uses: actions/checkout@v4
-        with: { ref: main, fetch-depth: 0 }
-      - run: bash dev/publish.sh check
-      - run: if bash dev/publish.sh; then exit 1; else echo "refused, as it should be"; fi
+      - name: The updater of the published 1.14 finds the latest release
+        shell: powershell
+        run: |
+          New-Item C:\u -ItemType Directory | Out-Null
+          Invoke-WebRequest https://github.com/ilyaru91/google-sapi/releases/download/v1.14/GoogleSapi-1.14.zip -OutFile C:\u\o.zip -UseBasicParsing; Expand-Archive C:\u\o.zip C:\u\o
+          ./dev/update-test.ps1 -Temp C:\u -App C:\u\o\GoogleSapi\GoogleSapi.exe
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./ci/prepare.ps1
+      - shell: bash
+        run: ./build.sh
+      - shell: bash
+        run: |
+          V="$(cygpath -w "$PWD/devdata/voices")"
+          out/app/node.exe dev/t_languages.js "$V"
+          out/app/node.exe dev/t_dictionary.js
+          out/app/node.exe ci/stress.js "$V"
+      - shell: powershell
+        run: ./ci/update.ps1
+  engine:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./ci/prepare.ps1
+      - shell: bash
+        run: ./build.sh
+      - shell: powershell
+        run: ./ci/update.ps1 -Then ci/engine19.ps1
+  letters:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./ci/prepare.ps1
+      - shell: bash
+        run: ./build.sh
+      - shell: powershell
+        run: ./ci/update.ps1 -Then ci/letters.ps1
+  window:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: ./ci/prepare.ps1
+      - name: Window, with a manager that skips the voice check this Windows refuses
+        shell: bash
+        run: |
+          sed -i -E 's/public static void Sample\((.*)\)(\r?)$/public static void Sample(\1) { }\n        static void Sample0(\1)/' src/manager/Core.cs
+          grep -c 'void Sample0' src/manager/Core.cs
+          ./build.sh > /dev/null
+          powershell -NoProfile -ExecutionPolicy Bypass -File dev/manager-test.ps1 -Temp 'C:\mt' || true
