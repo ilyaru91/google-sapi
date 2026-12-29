@@ -2,10 +2,11 @@
 # Builds out/app and the installer in out/release. Needs the C# compiler that ships with Windows and Inno Setup 6.
 # "build.sh test" also builds out/test: the same installer, but for the current user, used by dev/setup-test.ps1.
 set -e; cd "$(dirname "$0")"
-VERSION=1.13
+VERSION=1.14
 CSC=/c/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe
-mkdir -p out/app/server out/app/licenses out/app/voices out/release
-cp vendor/node/node.exe out/app/; cp -r devdata/engine out/app/
+rm -rf out/app/engine out/app/licenses; mkdir -p out/app/engine out/app/server out/app/licenses out/app/voices out/release
+# The engine itself stays out: the manager downloads it from Google. Only the list of voices is ours to give.
+cp vendor/node/node.exe out/app/; cp devdata/engine/voices.json devdata/engine/VOICE_CATALOG_NOTICE.txt out/app/engine/
 [ -d devdata/voices ] && cp devdata/voices/*.zvoice out/app/voices/
 cp -r src/server/. out/app/server/
 mkdir -p out/obj; echo "[assembly: System.Reflection.AssemblyVersion(\"$VERSION.0.0\")]" > out/obj/Version.cs
@@ -15,13 +16,13 @@ manager() { $CSC -nologo -target:winexe -platform:x64 -optimize+ -warn:4 -codepa
   '-resource:src\manager\languages.tsv,languages.tsv' 'src\manager\*.cs' 'out\obj\Version.cs'; }
 manager 'out\app\GoogleSapi.exe'
 cp vendor/node/LICENSE out/app/licenses/node.txt; cp src/server/eld/LICENSE out/app/licenses/eld.txt
-cp devdata/engine/LICENSE out/app/licenses/engine.txt; cp devdata/engine/EIGEN_LICENSE out/app/licenses/eigen.txt
 rm -f out/app/README*.txt; for l in en ru he; do printf '\xEF\xBB\xBF' > out/app/README.$l.txt; cat docs/README.$l.txt >> out/app/README.$l.txt; done
 ISCC=$(ls "$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" "/c/Program Files/Inno Setup 6/ISCC.exe" 2>/dev/null | head -1)
 [ -n "$ISCC" ] || { echo "Inno Setup 6 is not installed" >&2; exit 1; }
 "$ISCC" -Q "-DVersion=$VERSION" 'src\setup\setup.iss' & jobs=$!
 if [ "$1" = test ]; then
   mkdir -p out/test/app; cp -r out/app/server out/app/engine out/app/licenses out/app/node.exe out/app/GoogleSapiEngine.dll out/app/README.*.txt out/test/app/
+  cp -r devdata/engine out/test/app/     # the test speaks without the manager
   manager 'out\test\app\GoogleSapi.exe' -define:TEST
   # Two versions, to test an update.
   for v in $VERSION 9.9; do "$ISCC" -Q -DTest "-DVersion=$v" 'src\setup\setup.iss'; done

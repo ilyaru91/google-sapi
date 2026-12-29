@@ -3,12 +3,14 @@ Google Voices for SAPI 5
 Installation
 1. Run GoogleSapi-Setup and confirm the Windows request for administrator rights. The installer is not signed,
    so Windows may warn about an unknown publisher.
-2. At the end the voice manager opens. If there are no voices yet, it opens on the "Download voices"
+2. At the end the voice manager opens and offers to download Google's speech engine, 24 MB. It is needed once, is not part
+   of the installer and comes from dl.google.com. If you refuse, it is offered again before a voice is downloaded.
+3. If there are no voices yet, it opens on the "Download voices"
    tab: find a package and press "Download package". Ctrl+Tab moves between tabs.
    Packages already downloaded by the NVDA add-on googleTtsForNvda are taken from the disk. The rest come
    from dl.google.com. Escape cancels a download.
-3. On the "Voice" tab choose a language and a voice, then press "Use as main voice".
-4. Restart NVDA, press NVDA+Ctrl+S, choose "Microsoft Speech API version 5", and in the speech settings
+4. On the "Voice" tab choose a language and a voice, then press "Use as main voice".
+5. Restart NVDA, press NVDA+Ctrl+S, choose "Microsoft Speech API version 5", and in the speech settings
    choose the voice "Google TTS". It has the same name in other programs.
 
 Changing the voice
@@ -56,7 +58,7 @@ on the "Updates and language" tab. The daily check can be turned off there.
 "Version information" shows the versions of the program, the engine and each downloaded voice package.
 Each voice is first downloaded and tried. If a new version does not work with our engine, the previous one stays.
 A new engine is first tried with all downloaded voices. If any of them does not speak or becomes slower, the previous
-engine stays. The engine that comes with the program is always kept: if a newer one does not start, it speaks instead.
+engine stays. The previous engine is kept: if the new one does not start, it speaks instead.
 New versions are found for all languages. Google gives a list of entirely new voices only for the languages of Chrome,
 without Russian and Hebrew: new voices for these appear if Google adds them to a package you already have.
 
@@ -68,7 +70,7 @@ Windows Settings, Apps, "Google Voices for SAPI 5". Switch NVDA to another synth
 
 How it works
 Chrome is not needed. All programs share one background process, node.exe. It starts by itself and closes
-10 minutes after the last speaking program. The internet is needed only for new voices and updates.
+10 minutes after the last speaking program. The internet is needed only for the engine, new voices and updates.
 
-The engine comes from Chromium under the BSD license; languages are told apart by the ELD library, Apache 2.0. See the licenses folder. The voices belong to Google, they are
-not included and are downloaded from its server. The program is not affiliated with Google.
+The speech engine and the voices belong to Google. They are not in the installer, the program downloads them from Google's server.
+Languages are told apart by the ELD library, Apache 2.0. See the licenses folder. The program is not affiliated with Google.

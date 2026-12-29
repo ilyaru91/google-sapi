@@ -29,7 +29,7 @@ namespace GoogleSapi.Manager
             search.TextChanged += delegate { FillPackages(null); };
             onlyLocal.CheckedChanged += delegate { FillPackages(null); };
             packages.SelectedIndexChanged += delegate { Buttons(); };
-            get.Click += delegate { if (Current.Newer != null) UpdateVoices(new List<Edition> { Current.Newer }, packages, null); else GetPackage(); };
+            get.Click += delegate { NeedEngine(() => { if (Current == null) return; if (Current.Newer != null) UpdateVoices(new List<Edition> { Current.Newer }, packages, null); else GetPackage(); }); };
             drop.Click += delegate { DropPackage(); };
             return Page(L.T("Загрузка голосов"), grid);
         }

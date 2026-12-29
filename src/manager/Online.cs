@@ -213,7 +213,7 @@ namespace GoogleSapi.Manager
         }
 
         /// <summary>The newest speech component of Chrome: the engine and the list of voices.</summary>
-        static SpeechEngine Component()
+        public static SpeechEngine Component()
         {
             const string id = "bjbcblmdcnggnibecjikpoljcgkbgphl";
             string question = "{\"request\":{\"@os\":\"win\",\"@updater\":\"chrome\",\"acceptformat\":\"crx3\",\"app\":[{\"appid\":\"" + id + "\",\"updatecheck\":{},\"version\":\"0.0.0.0\"}],"

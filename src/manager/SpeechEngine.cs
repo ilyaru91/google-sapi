@@ -10,8 +10,8 @@ using Microsoft.Win32;
 namespace GoogleSapi.Manager
 {
     /// <summary>
-    /// Google's speech engine, published as a component of Chrome. One comes with the program, in "engine". Newer ones go to "engines\version",
-    /// and server\engine.js starts the newest, or the one before it if that does not start.
+    /// Google's speech engine, published as a component of Chrome. It is not part of the program: the manager downloads it from Google into
+    /// "engines\version", and server\engine.js starts the newest, or the one before it if that does not start. Up to 1.13 one came with the program, in "engine".
     /// </summary>
     sealed class SpeechEngine
     {
@@ -25,8 +25,39 @@ namespace GoogleSapi.Manager
         static readonly string Staging = Path.Combine(Path.GetDirectoryName(Core.Staging), "engine");
         public string File { get { return Path.Combine(Staging, "engine.crx"); } }
 
-        /// <summary>The newest one on the disk.</summary>
-        public static Version Current { get { return Installed().Concat(new[] { VersionIn(Path.Combine(Core.Installed, "engine")) }).Max(); } }
+        /// <summary>The one this version of the program has been tested with. The first to be downloaded.</summary>
+        public static readonly SpeechEngine Tested = new SpeechEngine
+        {
+            Version = new Version(20261221, 1), Size = 24845217, Sha256 = "a6dc92c391f8343db324934fcf7cc5b061018ad6291d523542e7963fe6ebbe76",
+            Url = "https://dl.google.com/release2/chrome_component/adhv5epoloeifs7liyul4wlm4ewa_20261221.1/bjbcblmdcnggnibecjikpoljcgkbgphl_20261221.1_all_adl53lglfr354v2fmcxaylmtpxja.crx3"
+        };
+
+        /// <summary>The newest one on the disk, or null.</summary>
+        public static Version Current
+        {
+            get
+            {
+                string old = Path.Combine(Core.Installed, "engine");
+                return Installed().Concat(System.IO.File.Exists(Path.Combine(old, "manifest.json")) ? new[] { VersionIn(old) } : new Version[0]).Max();
+            }
+        }
+
+        /// <summary>Downloads the first engine. If Google no longer has the tested one, the newest, provided that it starts.</summary>
+        public static SpeechEngine First(Action<int> progress)
+        {
+            try { Tested.Fetch(progress); return Tested; }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception)
+            {
+                var newest = Online.Component();
+                if (newest.Version == Tested.Version) throw;
+                newest.Fetch(progress);
+                string folder = Path.Combine(Staging, "try");
+                Extract(System.IO.File.ReadAllBytes(newest.File), folder);
+                if (VersionIn(folder) != newest.Version || Online.Check("--start ", folder, 60, delegate { }) == null) throw Damaged();
+                return newest;
+            }
+        }
 
         static List<Version> Installed()
         {
@@ -45,7 +76,7 @@ namespace GoogleSapi.Manager
             get
             {
                 using (var key = Registry.CurrentUser.OpenSubKey(SettingsKey))
-                    return Version > Current && (key == null || key.GetValue("UnfitEngine") as string != Mark);
+                    return Current != null && Version > Current && (key == null || key.GetValue("UnfitEngine") as string != Mark);
             }
         }
 
@@ -117,7 +148,7 @@ namespace GoogleSapi.Manager
                 for (int i = 0; ; i++)
                     // An antivirus may be looking at the new files.
                     try { Directory.Move(fresh, target); break; } catch (IOException) { if (i == 20) throw; System.Threading.Thread.Sleep(500); }
-                // The one before stays, and so does the one of the program.
+                // The one before stays.
                 foreach (var v in before.Where(v => v != version).OrderByDescending(v => v).Skip(1)) Directory.Delete(Path.Combine(Folder, v.ToString()), true);
             }
             finally { if (Directory.Exists(fresh)) Directory.Delete(fresh, true); }

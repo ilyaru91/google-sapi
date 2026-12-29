@@ -7,12 +7,13 @@
 //
 // An engine: every downloaded voice must speak with it, with word positions, and not slower than now.
 //   node check.js --engine <engineDir> <voicesDir> <folder with the new engine>
+// The first engine, when there is nothing to compare it with, only has to start: --start instead of --engine.
 const fs = require('fs');
 const path = require('path');
 const { Worker, isMainThread, workerData, parentPort } = require('worker_threads');
 const { Engine } = require('./engine.js');
-const wholeEngine = process.argv[2] === '--engine';
-const [engineDir, voicesDir, fresh] = process.argv.slice(wholeEngine ? 3 : 2);
+const mode = process.argv[2], wholeEngine = mode === '--engine', onlyStart = mode === '--start';
+const [engineDir, voicesDir, fresh] = process.argv.slice(wholeEngine || onlyStart ? 3 : 2);
 
 /** The voices a package says it has. */
 function listed(text) {
@@ -84,6 +85,7 @@ async function tryEngine() {
 const failed = e => { fs.writeSync(2, String(e && e.message || e) + '\n'); process.exit(1); };
 if (!isMainThread) compare(workerData).then(text => { parentPort.postMessage(text); setImmediate(() => process.exit(0)); }, e => { throw e; });
 else if (wholeEngine) tryEngine().catch(failed);
+else if (onlyStart) new Engine(engineDir, voicesDir, [fresh]).load().then(() => process.exit(0), failed);
 else (async () => {
   const engine = new Trial(), result = {};
   await engine.load();
