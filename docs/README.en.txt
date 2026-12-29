@@ -37,6 +37,8 @@ Pronunciation dictionary
 The "Dictionary" tab says how to read a word or a phrase. There is one dictionary for all programs and all voices,
 and it counts from the next phrase. If "Read as" is empty, the word is not read.
 "Stress on the letter before the cursor" puts a stress mark, for example замо́к. The Russian voices understand it, standard and Natural.
+"Export dictionary" saves it to a file, for example for another computer. "Import dictionary" adds the entries of such
+a file. Words you already have are not changed.
 NVDA applies its own dictionaries first, so this one gets the text already changed by them.
 The dictionary is in C:\ProgramData\GoogleSapi\dictionary.json and stays after the program is removed.
 

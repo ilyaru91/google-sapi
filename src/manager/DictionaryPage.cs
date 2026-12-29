@@ -13,7 +13,7 @@ namespace GoogleSapi.Manager
     sealed partial class Window
     {
         readonly ListBox words = new ListBox { Dock = DockStyle.Fill, IntegralHeight = false };
-        readonly Button add = Make(L.T("&Добавить запись")), edit = Make(L.T("Из&менить запись")), erase = Make(L.T("&Удалить запись"));
+        readonly Button add = Make(L.T("&Добавить запись")), edit = Make(L.T("Из&менить запись")), erase = Make(L.T("&Удалить запись")), export = Make(L.T("&Экспорт словаря")), import = Make(L.T("&Импорт словаря"));
         List<Entry> entries = new List<Entry>();
         bool unreadable;                   // a damaged dictionary is not overwritten
 
@@ -22,7 +22,7 @@ namespace GoogleSapi.Manager
             var grid = Table(2, 2, 1);
             grid.Controls.Add(Caption(L.T("&Слова и как их читать, во всех программах")), 0, 0);
             grid.Controls.Add(words, 0, 1);
-            grid.Controls.Add(Column(add, edit, erase), 1, 1);
+            grid.Controls.Add(Column(add, edit, erase, export, import), 1, 1);
             words.SelectedIndexChanged += delegate { DictionaryButtons(); };
             words.DoubleClick += delegate { EditWord(words.SelectedItem as Entry); };
             words.KeyDown += (s, e) =>
@@ -33,13 +33,47 @@ namespace GoogleSapi.Manager
             add.Click += delegate { EditWord(null); };
             edit.Click += delegate { EditWord(words.SelectedItem as Entry); };
             erase.Click += delegate { Erase(); };
+            export.Click += delegate
+            {
+                using (var d = new SaveFileDialog { Title = L.T("Экспорт словаря"), Filter = Kind, FileName = "google-voices-dictionary.json", DefaultExt = "json" })
+                    if (d.ShowDialog(this) == DialogResult.OK) Export(d.FileName);
+            };
+            import.Click += delegate
+            {
+                using (var d = new OpenFileDialog { Title = L.T("Импорт словаря"), Filter = Kind })
+                    if (d.ShowDialog(this) == DialogResult.OK) Import(d.FileName);
+            };
             return Page(L.T("Словарь"), grid);
         }
 
         void DictionaryButtons()
         {
-            add.Enabled = !busy && !unreadable;
+            add.Enabled = import.Enabled = !busy && !unreadable;
+            export.Enabled = !busy && entries.Count > 0;
             edit.Enabled = erase.Enabled = !busy && words.SelectedItem != null;
+        }
+
+        static string Kind { get { return L.T("Словарь") + " (*.json)|*.json"; } }
+
+        void Export(string file)
+        {
+            try { Pronunciation.Write(entries, file); }
+            catch (Exception e) { Say(L.F("Ошибка: {0}", e.Message)); return; }
+            Say(L.F("Словарь сохранён в файл {0}, записей: {1}.", Path.GetFileName(file), entries.Count));
+        }
+
+        /// <summary>Adds what is not in the dictionary yet. The user's own entries are never changed.</summary>
+        void Import(string file)
+        {
+            List<Entry> found;
+            try { found = Pronunciation.Import(file); }
+            catch (Exception e) { Say(L.F("Ошибка: {0}", e.Message)); return; }
+            if (found == null) { Say(L.T("Это не файл словаря, ничего не изменено.")); return; }
+            var all = entries.ToList();
+            Entry first = null;
+            foreach (var e in found) if (!all.Any(o => Pronunciation.Same(o, e))) { all.Add(e); first = first ?? e; }
+            string done = L.F("Добавлено записей: {0}. Уже были в словаре и не изменены: {1}.", all.Count - entries.Count, found.Count - (all.Count - entries.Count));
+            if (first == null) Say(done); else Store(all, first, done);
         }
 
         void LoadDictionary()
@@ -153,7 +187,7 @@ namespace GoogleSapi.Manager
             {
                 var e = new Entry { From = from.Text.Trim(), To = to.Text.Trim(), Word = word.Checked, Case = same.Checked };
                 string wrong = e.From == "" ? L.T("Напишите слово или фразу.")
-                    : others.Any(o => string.Equals(o.From, e.From, o.Case && e.Case ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase)) ? L.T("Такая запись уже есть.") : null;
+                    : others.Any(o => Pronunciation.Same(o, e)) ? L.T("Такая запись уже есть.") : null;
                 if (wrong != null) { L.Tell(wrong, false); from.Focus(); return; }
                 Result = e;
                 DialogResult = DialogResult.OK;
