@@ -20,7 +20,7 @@ function Slide($version, $tongue, $strict) {
     $saved = (Get-ItemProperty $k).VoiceRate; if ($null -eq $saved) { $saved = 50 }
     "$version $tongue key $($key.PadRight(7)) read $read position $([U]::Pos($h)) saved $saved"
     if ($strict -and "$read" -ne "$saved") { $script:bad += "$tongue $key" } }
-  $g.Kill(); Start-Sleep 1; Set-ItemProperty $k VoiceRate '50' }
+  $g.Kill(); Start-Sleep 1 }
 Slide 'before' 'he' $false
 $p = Start-Process (Get-Item out\release\GoogleSapi-Setup-1.16.exe).FullName '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait; if ($p.ExitCode) { throw 'setup' }
 Slide '1.16' 'he' $true; Slide '1.16' 'en' $true
