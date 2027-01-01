@@ -4,7 +4,7 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
 $i = "$env:ProgramFiles\GoogleSapi"; $k = 'HKLM:\SOFTWARE\Microsoft\Speech\Voices\Tokens\GoogleSapi\Attributes'
 New-Item "$i\voices" -ItemType Directory -Force | Out-Null; Copy-Item devdata\voices\ru-ru-x-multi.zvoice "$i\voices"; Start-Process "$i\GoogleSapi.exe" '--register' -Wait; Set-ItemProperty $k VoiceId 'ru-ru-x-multi:dfc'
 $bad = @()
-function Try($version, $tongue, $strict) {
+function Slide($version, $tongue, $strict) {
   Remove-Item HKCU:\Software\GoogleSapi -Recurse -EA SilentlyContinue
   $g = Start-Process "$i\GoogleSapi.exe" '--first', $tongue -PassThru; Start-Sleep 5; $g.Refresh(); [void][U]::SetForegroundWindow($g.MainWindowHandle)
   $w = [Windows.Automation.AutomationElement]::FromHandle($g.MainWindowHandle)
@@ -17,7 +17,7 @@ function Try($version, $tongue, $strict) {
     "$version $tongue key $($key.PadRight(7)) read $read saved $saved"
     if ($strict -and "$read" -ne "$saved") { $script:bad += "$tongue $key" } }
   $g.Kill(); Start-Sleep 1; Set-ItemProperty $k VoiceRate '50' }
-Try 'before' 'he' $false
+Slide 'before' 'he' $false
 $p = Start-Process (Get-Item out\release\GoogleSapi-Setup-1.16.exe).FullName '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru -Wait; if ($p.ExitCode) { throw 'setup' }
-Try '1.16' 'he' $true; Try '1.16' 'en' $true
+Slide '1.16' 'he' $true; Slide '1.16' 'en' $true
 if ($bad) { throw "differs: $($bad -join ', ')" }
