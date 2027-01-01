@@ -16,7 +16,8 @@ namespace GoogleSapi.Manager
         readonly ComboBox voice = new ComboBox { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList };
         readonly CheckBox auto = new CheckBox { Text = L.T("&Автоматически переключать языки"), AutoSize = true };
         // The middle is the normal rate. Screen readers read these numbers as they are.
-        readonly TrackBar rate = new TrackBar { Dock = DockStyle.Fill, Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10, TickFrequency = 10, Value = Switching.NormalRate };
+        // RightToLeftLayout: without it Windows Forms turns the numbers over in a Hebrew window, and 0 is read as 100.
+        readonly TrackBar rate = new TrackBar { Dock = DockStyle.Fill, Minimum = 0, Maximum = 100, SmallChange = 5, LargeChange = 10, TickFrequency = 10, Value = Switching.NormalRate, RightToLeftLayout = L.RightToLeft };
         readonly CheckBox signs = new CheckBox { Text = L.T("&Читать числа и знаки этим голосом"), AutoSize = true };
         readonly Button use = Make(L.T("Сделать &основным голосом")), assign = Make(""), first = Make(""), play = Make(L.T("&Прослушать"));
         bool filling;
