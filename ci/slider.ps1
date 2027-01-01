@@ -9,7 +9,7 @@ function Slide($version, $tongue, $strict) {
   $g = Start-Process "$i\GoogleSapi.exe" '--first', $tongue -PassThru; Start-Sleep 5; $g.Refresh(); [void][U]::SetForegroundWindow($g.MainWindowHandle)
   $w = [Windows.Automation.AutomationElement]::FromHandle($g.MainWindowHandle)
   $s = $w.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Slider)))
-  if (-not $s) { throw 'no slider' }; $s.SetFocus(); Start-Sleep -Milliseconds 400
+  if (-not $s) { "window '$($w.Current.Name)' $($w.Current.ClassName) handle $($g.MainWindowHandle) exited $($g.HasExited)"; $w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { "  $($_.Current.ControlType.ProgrammaticName) | $($_.Current.ClassName) | $($_.Current.Name) | $($_.Current.IsEnabled)" }; Get-ChildItem $i, "$i\voices", "$i\engines" -EA SilentlyContinue | ForEach-Object Name; throw 'no slider' }; $s.SetFocus(); Start-Sleep -Milliseconds 400
   foreach ($key in '', '{HOME}', '{RIGHT}', '{LEFT}', '{UP}', '{DOWN}', '{PGUP}', '{PGDN}', '{END}', '{LEFT}', '{RIGHT}') {
     if ($key) { [Windows.Forms.SendKeys]::SendWait($key); Start-Sleep -Milliseconds 500 }
     $read = $s.GetCurrentPattern([Windows.Automation.RangeValuePattern]::Pattern).Current.Value
